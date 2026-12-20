@@ -27,7 +27,7 @@ Built with [Laravel for Rust](https://laravel.com/rust), Inertia, React, TypeScr
 ## Getting started
 
 ```bash
-git clone <this repository> job-tracker
+git clone https://github.com/rasoulrahimii/job-tracker.git
 cd job-tracker
 npm install
 cargo run -- key:generate
@@ -120,4 +120,4 @@ Where things are:
 
 MIT. See [LICENSE.md](LICENSE.md).
 
-Created by Rasoul Rahimi.
+Created by [Rasoul Rahimi](https://github.com/rasoulrahimii).
