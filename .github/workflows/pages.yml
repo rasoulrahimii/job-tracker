@@ -1,0 +1,66 @@
+name: Pages
+
+# Builds the browser-only tracker (Rust compiled to WebAssembly plus the React pages) and publishes it
+# with GitHub Pages. In the repository settings, Pages must use "GitHub Actions" as its source.
+
+on:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    pages: write
+    id-token: write
+
+concurrency:
+    group: pages
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Build
+        runs-on: ubuntu-latest
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            # Override .cargo/config.toml's shared local build-dir for rust-cache...
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: wasm32-unknown-unknown
+
+            - uses: Swatinem/rust-cache@v2
+              with:
+                  key: web
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build the site
+              run: npm run build:web
+
+            - uses: actions/configure-pages@v6
+
+            - uses: actions/upload-pages-artifact@v5
+              with:
+                  path: dist
+
+    deploy:
+        name: Deploy
+        needs: build
+        runs-on: ubuntu-latest
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - id: deployment
+              uses: actions/deploy-pages@v5

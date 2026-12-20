@@ -48,33 +48,9 @@ pub async fn record_event(mut application: JobApplication, event: NewEvent) -> l
     })
     .await?;
 
-    if let Some(status) = event.kind.implied_status()
-        && advances(application.status, status)
-    {
+    if let Some(status) = application.status.after(event.kind) {
         update!(application { status }).await?;
     }
 
     Ok(recorded)
-}
-
-fn advances(current: Status, next: Status) -> bool {
-    match (current.stage(), next.stage()) {
-        (Some(current), Some(next)) => next > current,
-        (Some(_), None) => true,
-        (None, _) => false,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn events_only_move_an_application_forward() {
-        assert!(advances(Status::Applied, Status::Interviewing));
-        assert!(advances(Status::Interviewing, Status::Rejected));
-        assert!(!advances(Status::Interviewing, Status::Screening));
-        assert!(!advances(Status::Offer, Status::Offer));
-        assert!(!advances(Status::Rejected, Status::Interviewing));
-    }
 }

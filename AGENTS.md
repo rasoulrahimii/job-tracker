@@ -1,31 +1,35 @@
 # Job Tracker
 
-A self-hosted job application tracker: a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend and a SQLite database. It is published as an open-source project, so nothing personal belongs in the repository: no real applications, names or credentials in code, tests, seeders or docs. Demo and test data use invented companies.
+A job application tracker that ships two ways from one codebase: a self-hosted server (Laravel for Rust, SQLite) and a browser-only static site (the same Rust rules compiled to WebAssembly, data in IndexedDB), both with the same Inertia + React + TypeScript + Tailwind pages. It is an open-source project, so nothing personal belongs in the repository: no real applications, names or credentials in code, tests, seeders or docs. Demo and test data use invented companies.
 
 ## Project Layout
 
-- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
-- `src/routes/web.rs` — Every route. All pages sit behind the `require_owner` middleware, which only asks for a sign-in once an owner account exists.
-- `src/http/handlers/` — Request handlers organized by resource.
-- `src/http/middleware/` — `require_owner` and `HandleInertiaRequests` (shared props).
-- `src/models/` — `JobApplication`, `TimelineEvent`, `Category`, `User` (the single owner), `Passkey`, and their enums.
-- `src/actions/` — Status changes with timeline logging, and the spreadsheet importer.
-- `src/support/` — Framework-independent code: spreadsheet parsing and WebAuthn verification.
+- `crates/core/` — Framework-free rules shared by both builds: `Status`/`WorkMode`/`EventKind`, timeline rules, spreadsheet parsing, import drafting, insights, CSV export, demo data. Change behaviour here first; it must keep compiling for `wasm32-unknown-unknown` (no clock, no randomness, no I/O).
+- `crates/web/` — The browser's backend: in-memory `Store`, and `App::handle`, which answers the same routes as the server with the same page names and props. Built as WebAssembly by `npm run build:wasm`.
+- `src/app.rs` — Server configuration (`Application::configure()`), migrations, auth, routing, and middleware.
+- `src/routes/web.rs` — Every server route. All pages sit behind the `require_owner` middleware, which only asks for a sign-in once an owner account exists.
+- `src/http/handlers/` — Server request handlers organized by resource.
+- `src/models/` — `JobApplication`, `TimelineEvent`, `Category`, `User` (the single owner), `Passkey`.
+- `src/actions/` — Status changes with timeline logging, and persisting imported drafts.
+- `src/support/` — WebAuthn verification, and conversions between the framework's dates and the core crate's `Day`.
 - `src/console/` — Console commands (`applications:import`, `sign-in:disable`).
-- `database/migrations/` — Database migrations.
-- `database/seeders/` — Demo data for an empty tracker.
-- `resources/js/pages/` — Inertia React page components; shared pieces live in `resources/js/components/`, `layouts/` and `lib/`.
-- `tests/` — Feature tests (`#[laravel::test]`), run on an in-memory SQLite database.
+- `database/migrations/`, `database/seeders/` — Server schema and demo data.
+- `resources/js/pages/` — Page components, shared by both builds; shared pieces live in `resources/js/components/`, `layouts/` and `lib/`. Pages read the shared `storage` prop (`'server'` or `'browser'`) where the two builds differ.
+- `resources/js/web/` — Browser-build only: the WebAssembly loader, IndexedDB storage, and `inertia.tsx`, which stands in for `@inertiajs/react` (aliased in `vite.web.config.ts`).
+- `tests/` — Server feature tests (`#[laravel::test]`) on in-memory SQLite. `crates/web/tests/` drives the browser backend the same way the page does.
+
+A change to what a page receives, or to a route, must be made in both `src/http/handlers/` and `crates/web/src/app.rs`.
 
 ## Commands
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`)
+- Run tests: `cargo test --workspace` (filter by name, e.g. `cargo test posts`)
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed
-- Lint Rust: `cargo clippy --all-targets`
-- Format Rust: `cargo fmt`
+- Lint Rust: `cargo clippy --workspace --all-targets`
+- Format Rust: `cargo fmt --all`
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Build the browser-only site into `dist/`: `npm run build:web` (needs `rustup target add wasm32-unknown-unknown`)
 
 ## Conventions
 

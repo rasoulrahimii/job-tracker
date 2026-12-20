@@ -13,6 +13,7 @@ import {
     Plus,
     Search,
     SearchX,
+    Sparkles,
     Star,
     Trash2,
     Upload,
@@ -53,7 +54,7 @@ function visit(filters: Filters, patch: FilterPatch) {
 }
 
 export default function Index({ applications, filters, counts, follow_ups, upcoming }: Props) {
-    const { today, sidebar } = usePage<SharedProps>().props;
+    const { today, sidebar, storage } = usePage<SharedProps>().props;
     const categories = sidebar?.categories ?? [];
     const [search, setSearch] = useState(filters.q ?? '');
     const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -376,10 +377,18 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                                     <Upload className="size-4" />
                                     Import a spreadsheet
                                 </Link>
+                                {storage === 'browser' && (
+                                    <Button variant="ghost" onClick={() => router.post('/demo')}>
+                                        <Sparkles className="size-4" />
+                                        Try it with sample data
+                                    </Button>
+                                )}
                             </div>
                         }
                     >
-                        Add applications one by one, or bring your existing spreadsheet in with the importer.
+                        {storage === 'browser'
+                            ? 'Add applications one by one, or bring in your spreadsheet. Everything you enter stays in this browser: nothing is uploaded, and there is no account.'
+                            : 'Add applications one by one, or bring your existing spreadsheet in with the importer.'}
                     </EmptyState>
                 </Card>
             ) : rows.length === 0 ? (

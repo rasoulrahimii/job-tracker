@@ -1611,7 +1611,7 @@ name = "job-tracker"
 version = "0.1.0"
 dependencies = [
  "base64",
- "csv",
+ "job-tracker-core",
  "laravel-rust",
  "mimalloc",
  "p256",
@@ -1623,6 +1623,26 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "job-tracker-core"
+version = "0.1.0"
+dependencies = [
+ "csv",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "job-tracker-web"
+version = "0.1.0"
+dependencies = [
+ "job-tracker-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

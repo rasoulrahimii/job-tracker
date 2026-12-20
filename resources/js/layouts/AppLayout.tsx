@@ -5,6 +5,7 @@ import {
     Check,
     Columns3,
     Download,
+    HardDrive,
     LayoutList,
     LogOut,
     Menu,
@@ -17,7 +18,7 @@ import {
     X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ConfirmHost } from '@/components/confirm';
 import { buttonClass } from '@/components/ui';
@@ -55,7 +56,7 @@ const THEMES: Array<{ key: Theme; label: string; icon: typeof Sun }> = [
 
 export default function AppLayout({ children }: { children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const { name, auth, sidebar } = page.props;
+    const { name, auth, sidebar, storage } = page.props;
     const path = page.url.split('?')[0];
     const query = page.url.split('?')[1] ?? '';
     const activeCategory = path === '/' ? new URLSearchParams(query).get('category') : null;
@@ -154,13 +155,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             </nav>
 
             <div className="space-y-2 border-t border-line p-3">
-                <a
-                    href="/export"
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted hover:bg-subtle hover:text-ink"
+                {storage === 'browser' && (
+                    <Link
+                        href="/settings#data"
+                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs text-faint hover:bg-subtle hover:text-ink"
+                    >
+                        <HardDrive className="size-4" />
+                        Stored only in this browser
+                    </Link>
+                )}
+                <ExportLink
+                    storage={storage}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm text-muted hover:bg-subtle hover:text-ink"
                 >
                     <Download className="size-4" />
                     Export CSV
-                </a>
+                </ExportLink>
                 <div
                     className="flex items-center gap-1 rounded-lg bg-subtle p-0.5"
                     role="radiogroup"
@@ -248,18 +258,20 @@ function Toast() {
     const { flash } = usePage();
     const message = typeof flash?.toast === 'string' ? flash.toast : null;
     const [visible, setVisible] = useState<string | null>(null);
+    const timer = useRef<number | undefined>(undefined);
 
+    // Moving to another page must not cancel the countdown, or the message would stay up for good...
     useEffect(() => {
         if (!message) {
             return;
         }
 
         setVisible(message);
-
-        const timer = window.setTimeout(() => setVisible(null), 3500);
-
-        return () => window.clearTimeout(timer);
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => setVisible(null), 3500);
     }, [message, flash]);
+
+    useEffect(() => () => window.clearTimeout(timer.current), []);
 
     if (!visible) {
         return null;
@@ -275,6 +287,29 @@ function Toast() {
                 {visible}
             </div>
         </div>
+    );
+}
+
+interface ExportLinkProps {
+    storage: SharedProps['storage'] | undefined;
+    className: string;
+    children: ReactNode;
+}
+
+/** The server sends the CSV as a file; in the browser the backend hands it over to be saved. */
+export function ExportLink({ storage, className, children }: ExportLinkProps) {
+    if (storage === 'browser') {
+        return (
+            <button type="button" onClick={() => router.get('/export')} className={className}>
+                {children}
+            </button>
+        );
+    }
+
+    return (
+        <a href="/export" className={className}>
+            {children}
+        </a>
     );
 }
 

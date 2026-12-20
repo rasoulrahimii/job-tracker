@@ -20,3 +20,5 @@
 Thumbs.db
 /.claude/
 /storage/app/*.sqlite*
+/dist
+/resources/js/web/tracker.wasm

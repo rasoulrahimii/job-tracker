@@ -1,6 +1,6 @@
 //! Reading spreadsheet exports (CSV) and normalizing their loosely formatted cells.
 
-use std::fmt;
+pub use crate::day::Day;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Table {
@@ -75,34 +75,6 @@ pub fn clean(cell: &str) -> Option<&str> {
     match cell.to_ascii_lowercase().as_str() {
         "" | "-" | "--" | "—" | "–" | "n/a" | "na" | "none" | "null" => None,
         _ => Some(cell),
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Day {
-    pub year: i32,
-    pub month: u8,
-    pub day: u8,
-}
-
-impl Day {
-    pub fn new(year: i32, month: u8, day: u8) -> Option<Self> {
-        let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-        let days = match month {
-            1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-            4 | 6 | 9 | 11 => 30,
-            2 if leap => 29,
-            2 => 28,
-            _ => return None,
-        };
-
-        ((1900..=2200).contains(&year) && (1..=days).contains(&day)).then_some(Self { year, month, day })
-    }
-}
-
-impl fmt::Display for Day {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 }
 

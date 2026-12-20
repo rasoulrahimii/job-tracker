@@ -1,8 +1,10 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
+    ArchiveRestore,
     Check,
     Download,
     Fingerprint,
+    HardDrive,
     KeyRound,
     LockOpen,
     Pencil,
@@ -12,15 +14,15 @@ import {
     Upload,
 } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { confirm } from '@/components/confirm';
 import { Button, buttonClass, Card, Field, Input, Modal } from '@/components/ui';
-import AppLayout, { PageHeader } from '@/layouts/AppLayout';
+import AppLayout, { ExportLink, PageHeader } from '@/layouts/AppLayout';
 import { cx, plural } from '@/lib/format';
 import { passkeyError, passkeysSupported, registerPasskey } from '@/lib/passkeys';
 import { CATEGORY_COLORS, categoryDot } from '@/lib/statuses';
-import type { Category } from '@/types';
+import type { Category, SharedProps } from '@/types';
 
 interface Passkey {
     id: number;
@@ -29,13 +31,23 @@ interface Passkey {
     created_at: string;
 }
 
+interface Stored {
+    applications: number;
+    events: number;
+    categories: number;
+}
+
 interface Props {
     categories: Category[];
     account: { username: string | null; passkey_origin: string | null };
     passkeys: Passkey[];
+    /** Only sent by the in-browser backend. */
+    stored?: Stored;
 }
 
-export default function Settings({ categories, account, passkeys }: Props) {
+export default function Settings({ categories, account, passkeys, stored }: Props) {
+    const { storage } = usePage<SharedProps>().props;
+
     return (
         <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-6 lg:py-8">
             <PageHeader title="Settings" />
@@ -48,39 +60,155 @@ export default function Settings({ categories, account, passkeys }: Props) {
                 <Categories categories={categories} />
             </Section>
 
-            <Section
-                id="sign-in"
-                title="Sign-in"
-                description="Optional. Without it, anyone who can open this address sees your applications, which is fine on your own computer."
-            >
-                {account.username ? (
-                    <Account username={account.username} origin={account.passkey_origin} passkeys={passkeys} />
-                ) : (
-                    <EnableSignIn />
-                )}
-            </Section>
+            {storage === 'server' && (
+                <Section
+                    id="sign-in"
+                    title="Sign-in"
+                    description="Optional. Without it, anyone who can open this address sees your applications, which is fine on your own computer."
+                >
+                    {account.username ? (
+                        <Account username={account.username} origin={account.passkey_origin} passkeys={passkeys} />
+                    ) : (
+                        <EnableSignIn />
+                    )}
+                </Section>
+            )}
 
-            <Section
-                id="data"
-                title="Your data"
-                description="Everything lives in one database file on the machine running this tracker."
-            >
-                <Card className="flex flex-wrap items-center gap-2 p-4">
-                    <a href="/export" className={buttonClass('secondary')}>
-                        <Download className="size-4" />
-                        Export everything as CSV
-                    </a>
-                    <Link href="/import" className={buttonClass('secondary')}>
-                        <Upload className="size-4" />
-                        Import a spreadsheet
-                    </Link>
-                </Card>
-            </Section>
+            {storage === 'browser' ? (
+                <BrowserData stored={stored} />
+            ) : (
+                <Section
+                    id="data"
+                    title="Your data"
+                    description="Everything lives in one database file on the machine running this tracker."
+                >
+                    <Card className="flex flex-wrap items-center gap-2 p-4">
+                        <ExportLink storage={storage} className={buttonClass('secondary')}>
+                            <Download className="size-4" />
+                            Export everything as CSV
+                        </ExportLink>
+                        <Link href="/import" className={buttonClass('secondary')}>
+                            <Upload className="size-4" />
+                            Import a spreadsheet
+                        </Link>
+                    </Card>
+                </Section>
+            )}
         </div>
     );
 }
 
 Settings.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;
+
+/** In the browser-only build the data is this visitor's alone, and so is the job of keeping a copy. */
+function BrowserData({ stored }: { stored?: Stored }) {
+    const restore = useForm<{ file: File | null }>({ file: null });
+    const input = useRef<HTMLInputElement>(null);
+    const [kept, setKept] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        void navigator.storage?.persisted?.().then(setKept);
+    }, []);
+
+    function chosen(file: File | undefined) {
+        if (!file) {
+            return;
+        }
+
+        void confirm({
+            title: 'Replace everything with this backup?',
+            body: `What is in this browser now is replaced by the contents of ${file.name}.`,
+            action: 'Restore',
+        }).then((confirmed) => {
+            if (confirmed) {
+                restore.transform(() => ({ file }));
+                restore.post('/backup');
+            }
+
+            if (input.current) {
+                input.current.value = '';
+            }
+        });
+    }
+
+    function erase() {
+        void confirm({
+            title: 'Erase everything from this browser?',
+            body: 'Every application, timeline and category is deleted. Download a backup first if you might want them back.',
+            action: 'Erase everything',
+        }).then((confirmed) => {
+            if (confirmed) {
+                router.delete('/data');
+            }
+        });
+    }
+
+    return (
+        <Section
+            id="data"
+            title="Your data"
+            description="Everything is stored in this browser, on this device. Nothing is uploaded and there is no account, so nobody else can see it, and nobody can recover it for you."
+        >
+            <Card className="divide-y divide-line">
+                <div className="flex flex-wrap items-center gap-3 p-4">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+                        <HardDrive className="size-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                        <div className="font-medium text-ink">
+                            {plural(stored?.applications ?? 0, 'application')} ·{' '}
+                            {plural(stored?.events ?? 0, 'timeline entry', 'timeline entries')}
+                        </div>
+                        <div className="text-sm text-muted">
+                            {kept === false
+                                ? 'This browser may clear the data if it runs low on space or you clear site data. Keep a backup.'
+                                : 'Clearing this site’s data, or using another browser or device, starts from empty. Keep a backup.'}
+                        </div>
+                    </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 p-4">
+                    <Button variant="primary" onClick={() => router.get('/backup')}>
+                        <Download className="size-4" />
+                        Download a backup
+                    </Button>
+                    <Button onClick={() => input.current?.click()} disabled={restore.processing}>
+                        <ArchiveRestore className="size-4" />
+                        Restore a backup
+                    </Button>
+                    <input
+                        ref={input}
+                        type="file"
+                        accept=".json,application/json"
+                        className="sr-only"
+                        aria-label="Backup file"
+                        onChange={(event) => chosen(event.target.files?.[0])}
+                    />
+                    <ExportLink storage="browser" className={buttonClass('secondary')}>
+                        <Download className="size-4" />
+                        Export as CSV
+                    </ExportLink>
+                    <Link href="/import" className={buttonClass('secondary')}>
+                        <Upload className="size-4" />
+                        Import a spreadsheet
+                    </Link>
+                    <Button
+                        variant="ghost"
+                        className="ml-auto text-rose-600 hover:text-rose-600 dark:text-rose-400"
+                        onClick={erase}
+                    >
+                        <Trash2 className="size-4" />
+                        Erase everything
+                    </Button>
+                </div>
+                {restore.errors.file && (
+                    <p role="alert" className="px-4 py-3 text-sm text-rose-600 dark:text-rose-400">
+                        {restore.errors.file}
+                    </p>
+                )}
+            </Card>
+        </Section>
+    );
+}
 
 function Section({
     id,

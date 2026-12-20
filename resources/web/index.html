@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <meta
+            name="description"
+            content="Track job applications, interviews and offers. Free, open source, and everything stays in your browser."
+        />
+        <title>Job Tracker</title>
+        <link rel="icon" href="../../public/favicon.svg" type="image/svg+xml" />
+
+        <script>
+            (function () {
+                var theme = localStorage.getItem('theme');
+                var dark =
+                    theme === 'dark' ||
+                    (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+            })();
+        </script>
+    </head>
+    <body class="antialiased">
+        <div id="app"></div>
+        <noscript>Job Tracker runs in your browser and needs JavaScript.</noscript>
+        <script type="module" src="../js/web/main.tsx"></script>
+    </body>
+</html>

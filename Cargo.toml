@@ -9,9 +9,13 @@ publish = false
 [lib]
 name = "app"
 
+[workspace]
+members = ["crates/core", "crates/web"]
+default-members = ["."]
+
 [dependencies]
 base64 = "0.23.1"
-csv = "1.4.0"
+job-tracker-core = { path = "crates/core", features = ["server"] }
 laravel-rust = { version = "0.4", features = ["database-sqlite"] }
 mimalloc = "0.1"
 p256 = { version = "0.14.0", features = ["ecdsa", "pkcs8"] }
@@ -30,3 +34,12 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# The WebAssembly build for the browser: small matters more than fast.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

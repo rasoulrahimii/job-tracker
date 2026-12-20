@@ -100,5 +100,7 @@ export interface SharedProps {
         categories: Category[];
     } | null;
     status: string | null;
+    /** Where the data lives: on the server running the tracker, or in this browser. */
+    storage: 'server' | 'browser';
     [key: string]: unknown;
 }

@@ -1,0 +1,20 @@
+[package]
+name = "job-tracker-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+description = "The job tracker's rules, shared by the server and the in-browser build."
+
+[features]
+# Lets the server store the status, work mode and event kind enums in database columns.
+server = ["dep:laravel-rust"]
+
+[dependencies]
+csv = "1.4.0"
+laravel-rust = { version = "0.4", features = ["database-sqlite"], optional = true }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"

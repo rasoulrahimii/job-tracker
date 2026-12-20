@@ -26,6 +26,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             today => laravel::time::today(),
             auth => json!({ "enabled": sign_in_enabled, "username": user.map(|user| user.username) }),
             sidebar,
+            storage => "server",
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

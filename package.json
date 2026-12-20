@@ -11,7 +11,11 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "build:wasm": "cargo build -p job-tracker-web --target wasm32-unknown-unknown --profile web && cp target/wasm32-unknown-unknown/web/job_tracker_web.wasm resources/js/web/tracker.wasm",
+        "build:web": "npm run build:wasm && vp build --config vite.web.config.ts",
+        "dev:web": "npm run build:wasm && vp dev --config vite.web.config.ts",
+        "preview:web": "vp preview --config vite.web.config.ts"
     },
     "dependencies": {
         "@fontsource-variable/inter": "^5.3.2",
