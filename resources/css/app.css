@@ -1,0 +1,121 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans:
+        'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-subtle: var(--subtle);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-soft: var(--accent-soft);
+    --color-accent-ink: var(--accent-ink);
+
+    --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.04);
+    --shadow-pop: 0 10px 38px -10px rgb(0 0 0 / 0.25), 0 10px 20px -15px rgb(0 0 0 / 0.2);
+
+    --animate-pop: pop 120ms ease-out;
+    --animate-slide: slide 180ms cubic-bezier(0.16, 1, 0.3, 1);
+
+    @keyframes pop {
+        from {
+            opacity: 0;
+            transform: scale(0.97) translateY(-2px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    @keyframes slide {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+:root {
+    color-scheme: light;
+    --canvas: #f7f7f8;
+    --surface: #ffffff;
+    --subtle: #f1f1f3;
+    --line: #e6e6ea;
+    --line-strong: #d3d3da;
+    --ink: #18181b;
+    --muted: #63636e;
+    --faint: #9a9aa5;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-soft: #eef0ff;
+    --accent-ink: #3730a3;
+}
+
+.dark {
+    color-scheme: dark;
+    --canvas: #0e0e11;
+    --surface: #17171b;
+    --subtle: #202026;
+    --line: #2a2a31;
+    --line-strong: #3a3a44;
+    --ink: #f2f2f5;
+    --muted: #a3a3af;
+    --faint: #6e6e7a;
+    --accent: #6366f1;
+    --accent-hover: #7c7ff5;
+    --accent-soft: #23234a;
+    --accent-ink: #c7c9ff;
+}
+
+@layer base {
+    html {
+        font-feature-settings: 'cv11', 'ss01';
+    }
+
+    body {
+        background-color: var(--canvas);
+        color: var(--ink);
+    }
+
+    button:not(:disabled),
+    [role='button']:not(:disabled),
+    summary {
+        cursor: pointer;
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--accent) 25%, transparent);
+    }
+}
+
+@utility scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+}
+
+@utility prose-plain {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+}
