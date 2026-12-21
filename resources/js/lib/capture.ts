@@ -5,6 +5,9 @@
  * Most job boards describe a posting in a standard block of JSON (schema.org `JobPosting`), which gives the
  * title, company, location, salary and text without guessing. Without one, the page title, the address and
  * any text the person selected are used instead. Nothing is sent anywhere but the tracker's own address.
+ *
+ * Greenhouse has no such block, so its own pages are read by their title and layout. A company site that shows
+ * a Greenhouse posting in a frame hides it from the bookmark, which then opens the posting by itself.
  */
 
 /** Where the bookmark should open the form: behind the `#` for the browser-only build, a plain path otherwise. */
@@ -33,6 +36,14 @@ const walk=o=>{
   walk(o['@graph']);
 };
 d.querySelectorAll('script[type="application/ld+json"]').forEach(s=>{try{walk(JSON.parse(s.textContent))}catch(e){}});
+const frame=!post&&d.querySelector('iframe[src*="greenhouse.io/embed/job_app"]');
+if(frame){
+  alert('Greenhouse shows this posting in a frame the bookmark cannot read. The posting opens by itself next: click the bookmark again there.');
+  const posting=new URL(frame.src);
+  posting.searchParams.delete('validityToken');
+  location.href=posting.href;
+  return;
+}
 const found={job_url:location.href,source:location.hostname.replace(/^www\\./,'')};
 const selected=String(getSelection()||'').trim();
 if(post){
@@ -59,9 +70,13 @@ if(post){
   }
   found.job_description=selected||text(post.description);
 }else{
-  found.position=meta('og:title')||d.title;
-  found.company_name=meta('og:site_name');
-  found.job_description=selected;
+  const greenhouse=/(^|[.])greenhouse[.]io$/.test(location.hostname);
+  const heading=greenhouse&&/^Job Application for (.+) at (.+)$/.exec(d.title);
+  const part=name=>greenhouse&&d.querySelector('.job__'+name);
+  found.position=heading?heading[1]:meta('og:title')||d.title;
+  found.company_name=heading?heading[2]:meta('og:site_name');
+  found.location=(part('location')||{}).textContent;
+  found.job_description=selected||text((part('description')||{}).innerHTML);
 }
 const query=new URLSearchParams();
 for(const key in found){
