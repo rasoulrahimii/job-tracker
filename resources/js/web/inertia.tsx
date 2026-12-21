@@ -9,6 +9,7 @@
 import type { AnchorHTMLAttributes, ComponentType, MouseEvent, ReactNode } from 'react';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
+import ErrorPage from '../pages/Error';
 import type { Message, Response } from './backend';
 import { request } from './backend';
 
@@ -36,7 +37,9 @@ interface PageState {
     mount: number;
 }
 
-const modules = import.meta.glob<{ default: PageComponent }>('../pages/**/*.tsx');
+const modules = import.meta.glob<{ default: PageComponent }>(['../pages/**/*.tsx', '!../pages/Error.tsx']);
+/** Set while reloading for a page file that would not load, so that a second failure is reported instead. */
+const RELOADED = 'job-tracker:reloaded';
 const listeners = new Set<() => void>();
 let state: PageState | null = null;
 
@@ -51,14 +54,39 @@ function publish(next: PageState): void {
     listeners.forEach((listener) => listener());
 }
 
-async function resolve(name: string): Promise<PageComponent> {
+/**
+ * A release replaces every page file, so a tab holding the previous `index.html` asks for files that are gone.
+ * Loading the site again at the same address gets the new ones.
+ */
+async function resolve(name: string, url: string): Promise<PageComponent> {
+    // Part of the main bundle, so that a failure can still be shown when no other file loads.
+    if (name === 'Error') {
+        return ErrorPage as unknown as PageComponent;
+    }
+
     const load = modules[`../pages/${name}.tsx`];
 
     if (!load) {
         throw new Error(`There is no page called ${name}.`);
     }
 
-    return (await load()).default;
+    try {
+        const page = await load();
+
+        window.sessionStorage.removeItem(RELOADED);
+
+        return page.default;
+    } catch (error) {
+        if (window.sessionStorage.getItem(RELOADED)) {
+            throw error;
+        }
+
+        window.sessionStorage.setItem(RELOADED, 'yes');
+        window.history.replaceState(null, '', `#${url}`);
+        window.location.reload();
+
+        return new Promise<never>(() => {});
+    }
 }
 
 /** Where the address bar says we are. The app lives behind the `#` so it works from any static host. */
@@ -134,7 +162,7 @@ async function show(
     fresh: boolean,
 ): Promise<void> {
     publish({
-        component: await resolve(component),
+        component: await resolve(component, url),
         props,
         url,
         flash: toast ? { toast } : {},
