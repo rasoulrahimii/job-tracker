@@ -20,6 +20,7 @@ The rules of the tracker are written in Rust once and used both ways: compiled n
 - **Reminders** for follow-up dates and upcoming interviews.
 - **Import** from a spreadsheet (CSV) with column mapping, and **export** everything back to CSV.
 - **Backup and restore** of everything as one file.
+- **AI assistant access** when you run the server: an MCP server lets Claude and other assistants search and update the tracker.
 - **Optional sign-in** when you run the server: a password, and fingerprint or passkey sign-in on top (Touch ID, Face ID, Windows Hello, security keys).
 - Light and dark themes.
 
@@ -98,6 +99,68 @@ cargo run -- sign-in:disable
 
 The tracker has a single owner account. It is not a multi-user application.
 
+## Using it from an AI assistant (MCP)
+
+The server version includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an assistant such as Claude can work with your tracker: "log the application I just sent to Acme", "what did we discuss in the Globex interview?", "which applications should I follow up on?".
+
+The assistant can search applications, read one in full, add and update applications, add timeline events (interviews, assignments, offers, rejections, notes), list categories and read the insights. It cannot delete anything.
+
+The assistant starts the server itself, as a local process:
+
+```bash
+cargo build --release
+```
+
+Then register this command with your assistant, replacing the path with where you cloned the tracker:
+
+```bash
+sh -c 'cd /path/to/job-tracker && exec ./target/release/job-tracker mcp:serve'
+```
+
+The `cd` matters: the tracker finds `.env` and its database relative to its own folder.
+
+- **Claude Code:** `claude mcp add --scope user job-tracker -- sh -c 'cd /path/to/job-tracker && exec ./target/release/job-tracker mcp:serve'`
+- **Claude Desktop and other clients that take a JSON config:**
+
+  ```json
+  {
+      "mcpServers": {
+          "job-tracker": {
+              "command": "sh",
+              "args": ["-c", "cd /path/to/job-tracker && exec ./target/release/job-tracker mcp:serve"]
+          }
+      }
+  }
+  ```
+
+Things to know:
+
+- It works whether or not the web server is running; both read the same SQLite file.
+- It reads the database file directly, so sign-in does not apply to it. Anyone who can run commands as you on this machine can already read that file.
+- Links it gives to applications use `APP_URL`.
+- The browser version has no MCP server: a browser tab cannot accept connections from an assistant.
+
+### Skills for Claude
+
+The `skills/` folder has two [skills](https://code.claude.com/docs/en/skills) that put the MCP server to work during a job search:
+
+- **`apply-job`**: give it a link to an application form. It researches the company, drafts answers in your voice from your profile and your past applications in the tracker, and fills the form in your browser. It never submits, uploads files or ticks consent boxes; those stay with you.
+- **`log-application`**: run it after reviewing the form. It reads your final answers from the open tab and records the application in the tracker: details, questions and answers, cover letter and a copy of the posting.
+
+To install them for Claude Code:
+
+```bash
+cp -R skills/apply-job skills/log-application ~/.claude/skills/
+```
+
+```bash
+cp ~/.claude/skills/apply-job/profile.example.md ~/.claude/skills/apply-job/profile.md
+```
+
+Then fill in `profile.md` with your own contact details, standard answers, writing style and work history. The skill refuses to fill a form from the example profile, because the person in it is made up. Your `profile.md` holds personal details: keep it out of anything you publish. In this repository git ignores it.
+
+Both skills need the tracker's MCP server registered (above). `apply-job` also needs a browser tool that can read and fill pages, such as Claude in Chrome. To use them on claude.ai instead, zip each skill folder and upload it as a custom skill.
+
 ## Your data
 
 In the browser version, see [Using it in the browser](#using-it-in-the-browser). With the server, everything is in `storage/app/database.sqlite`. To back up, copy that file while the app is stopped, or use **Export CSV**. The file, uploads and `.env` are ignored by git.
@@ -133,10 +196,11 @@ Where things are:
 | --- | --- |
 | `crates/core/` | The rules, with no framework or database: statuses, timeline rules, spreadsheet parsing, import, insights, CSV export. Used by both builds. |
 | `crates/web/` | The browser's backend: an in-memory store and request handlers, compiled to WebAssembly. |
-| `src/` | The server: models, handlers (`src/routes/web.rs` lists the routes), sign-in and passkeys, console commands. |
+| `src/` | The server: models, handlers (`src/routes/web.rs` lists the routes), sign-in and passkeys, console commands, and the MCP server (`src/mcp/`). |
 | `resources/js/pages/` | The pages (React), shared by both builds. |
 | `resources/js/web/` | What replaces the server in the browser: the WebAssembly loader, IndexedDB storage, and a stand-in for Inertia. |
 | `database/migrations/` | The server's schema. |
+| `skills/` | Skills for people using the tracker with Claude: `apply-job` and `log-application`. |
 | `tests/`, `crates/*/tests/` | Feature tests. |
 
 ### How the browser version works

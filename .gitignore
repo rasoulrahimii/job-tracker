@@ -22,3 +22,4 @@ Thumbs.db
 /storage/app/*.sqlite*
 /dist
 /resources/js/web/tracker.wasm
+/skills/*/profile.md

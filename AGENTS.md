@@ -12,10 +12,12 @@ A job application tracker that ships two ways from one codebase: a self-hosted s
 - `src/models/` — `JobApplication`, `TimelineEvent`, `Category`, `User` (the single owner), `Passkey`.
 - `src/actions/` — Status changes with timeline logging, and persisting imported drafts.
 - `src/support/` — WebAuthn verification, and conversions between the framework's dates and the core crate's `Day`.
-- `src/console/` — Console commands (`applications:import`, `sign-in:disable`).
+- `src/console/` — Console commands (`applications:import`, `sign-in:disable`, `mcp:serve`).
+- `src/mcp/` — The MCP server: `mod.rs` speaks JSON-RPC over stdin/stdout (nothing else may be written to stdout while it runs), `tools.rs` defines what an assistant can do. Tools return errors the assistant can act on as text, never internal details.
 - `database/migrations/`, `database/seeders/` — Server schema and demo data.
 - `resources/js/pages/` — Page components, shared by both builds; shared pieces live in `resources/js/components/`, `layouts/` and `lib/`. Pages read the shared `storage` prop (`'server'` or `'browser'`) where the two builds differ.
 - `resources/js/web/` — Browser-build only: the WebAssembly loader, IndexedDB storage, and `inertia.tsx`, which stands in for `@inertiajs/react` (aliased in `vite.web.config.ts`).
+- `skills/` — Skills for people who use the tracker with Claude (`apply-job`, `log-application`). They are shipped to users, not instructions for working on this codebase (those are under `.agents/skills/`). They must stay free of personal details: anything about the applicant comes from a `profile.md` the user creates from `profile.example.md`, and git ignores it. If an MCP tool's name or arguments change in `src/mcp/tools.rs`, update the skills to match.
 - `tests/` — Server feature tests (`#[laravel::test]`) on in-memory SQLite. `crates/web/tests/` drives the browser backend the same way the page does.
 
 A change to what a page receives, or to a route, must be made in both `src/http/handlers/` and `crates/web/src/app.rs`.
