@@ -198,7 +198,7 @@ On claude.ai or in the desktop app, open **Customize → Plugins**, choose **Add
 
 The skills use the browser version at <https://rasoulrahimii.github.io/job-tracker/> unless you say otherwise, or the MCP server (above) if you run the server. The plugin does not install or register the server. For the browser version, Claude has to control the browser you keep the tracker in, for example with [Claude in Chrome](https://claude.com/chrome); a chat without a browser cannot reach your data.
 
-`apply-job` needs your profile: contact details, standard answers, writing style and work history. Copy [profile.example.md](skills/apply-job/profile.example.md) to `~/.job-tracker/profile.md` and fill it in, or attach your copy to the conversation where Claude cannot read your files. It will not fill a form from the example, because the person in it is made up.
+`apply-job` needs your profile: contact details, standard answers, writing style and work history. Copy [profile.example.md](plugin/skills/apply-job/profile.example.md) to `~/.job-tracker/profile.md` and fill it in, or attach your copy to the conversation where Claude cannot read your files. It will not fill a form from the example, because the person in it is made up.
 
 `apply-job` has three opt-in modes, which only you can switch on by typing them when you start it:
 
@@ -253,7 +253,7 @@ Where things are:
 | `resources/js/web/` | What replaces the server in the browser: the WebAssembly loader, IndexedDB storage, a stand-in for Inertia, and what offers the tools to an assistant. |
 | `resources/css/app.css` | The look: colours, the two typefaces, and the highlighter stroke used for whatever needs attention. |
 | `database/migrations/` | The server's schema. |
-| `skills/`, `.claude-plugin/` | Skills for people using the tracker with Claude, and what publishes them as a plugin. Raise `version` in `plugin.json` when a skill changes, or installed copies stay as they are. |
+| `plugin/` | Skills for people using the tracker with Claude, packaged as a plugin and listed in `.claude-plugin/marketplace.json`. Raise `version` in its `plugin.json` when a skill changes, or installed copies stay as they are. |
 | `tests/`, `crates/*/tests/` | Feature tests. |
 
 ### How the browser version works

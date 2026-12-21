@@ -5,7 +5,7 @@
     "plugins": [
         {
             "name": "job-tracker",
-            "source": "./",
+            "source": "./plugin",
             "description": "Keep track of job applications with Claude"
         }
     ]
