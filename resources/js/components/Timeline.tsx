@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
 
 import { confirm } from '@/components/confirm';
+import DatePicker from '@/components/DatePicker';
 import { Button, Field, Input, Modal, Select, Textarea } from '@/components/ui';
 import { cx, formatDate, plural, relativeDay } from '@/lib/format';
 import type { EventKind } from '@/lib/statuses';
@@ -273,10 +274,10 @@ function EventForm({ applicationId, event, kind, today, onDone }: EventFormProps
                     </Select>
                 </Field>
                 <Field label="When" hint="Future dates show as upcoming" error={errors.happened_on}>
-                    <Input
-                        type="date"
+                    <DatePicker
+                        label="When"
                         value={data.happened_on}
-                        onChange={(changed) => setData('happened_on', changed.target.value)}
+                        onChange={(date) => setData('happened_on', date)}
                     />
                 </Field>
             </div>

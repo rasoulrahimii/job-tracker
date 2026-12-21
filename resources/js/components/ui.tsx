@@ -38,7 +38,7 @@ export function Button({ variant = 'secondary', size = 'md', className, type = '
     return <button type={type} className={cx(buttonClass(variant, size), className)} {...props} />;
 }
 
-const FIELD_CLASS =
+export const FIELD_CLASS =
     'block w-full rounded-control bg-surface px-3 text-sm text-ink ring-1 ring-inset ring-line-strong placeholder:text-faint ' +
     'transition-shadow focus:ring-2 focus:ring-accent focus:outline-none disabled:opacity-60';
 

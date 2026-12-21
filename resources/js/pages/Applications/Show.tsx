@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { confirm } from '@/components/confirm';
+import DatePicker from '@/components/DatePicker';
 import { updateStatus } from '@/components/status';
 import Timeline from '@/components/Timeline';
 import { StageLine } from '@/components/track';
@@ -221,12 +222,11 @@ export default function Show({ application, categories }: Props) {
                 </Fact>
                 <Fact label="Follow up">
                     <span className="inline-flex flex-wrap items-center gap-x-2">
-                        <input
-                            type="date"
-                            aria-label="Follow up on"
+                        <DatePicker
+                            variant="inline"
+                            label="Follow up on"
                             value={application.follow_up_on ?? ''}
-                            onChange={(event) => patch(application, { follow_up_on: event.target.value || null })}
-                            className="-ml-1 cursor-pointer rounded-control bg-transparent px-1 py-0.5 text-[15px] text-ink hover:bg-subtle"
+                            onChange={(date) => patch(application, { follow_up_on: date || null })}
                         />
                         {application.follow_up_on && (
                             <span className={cx('text-xs', followUpDue ? 'font-semibold text-ink' : 'text-faint')}>

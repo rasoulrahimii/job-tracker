@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import type { FormEvent, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 
+import DatePicker from '@/components/DatePicker';
 import { Button, buttonClass, Card, Field, Input, Kbd, Select, Textarea } from '@/components/ui';
 import { cx, firstLine, formatDate } from '@/lib/format';
 import { statusMeta, STATUSES, WORK_MODES } from '@/lib/statuses';
@@ -177,17 +178,17 @@ export default function ApplicationForm({ application, categories, defaults, pre
                         </Select>
                     </Field>
                     <Field label="Applied on" error={errors.applied_on}>
-                        <Input
-                            type="date"
+                        <DatePicker
+                            label="Applied on"
                             value={data.applied_on}
-                            onChange={(event) => setData('applied_on', event.target.value)}
+                            onChange={(date) => setData('applied_on', date)}
                         />
                     </Field>
                     <Field label="Follow up on" hint="A reminder, if you want one" error={errors.follow_up_on}>
-                        <Input
-                            type="date"
+                        <DatePicker
+                            label="Follow up on"
                             value={data.follow_up_on}
-                            onChange={(event) => setData('follow_up_on', event.target.value)}
+                            onChange={(date) => setData('follow_up_on', date)}
                         />
                     </Field>
                 </div>
