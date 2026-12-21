@@ -2,6 +2,8 @@ use app::actions::imports::{self, Options};
 use app::models::{Category, EventKind, JobApplication, Status, TimelineEvent, WorkMode};
 use app::support::spreadsheet::Table;
 use laravel::http::client::Attachment;
+use laravel::storage::{self, FakeDisk};
+use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 
 const SHEET: &str = "\
@@ -136,6 +138,8 @@ async fn old_unanswered_applications_can_be_marked_as_no_response(app: Applicati
 
 #[laravel::test]
 async fn a_spreadsheet_can_be_imported_through_the_browser(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+
     let upload = app
         .post("/import/file")
         .attach(
@@ -145,6 +149,7 @@ async fn a_spreadsheet_can_be_imported_through_the_browser(app: Application) -> 
         .await;
 
     upload.assert_redirect_to("/import");
+    assert_eq!(pending_files(&disk).await?.len(), 1);
 
     let page = app.get("/import").with_cookies_from(&upload).await;
 
@@ -179,8 +184,13 @@ async fn a_spreadsheet_can_be_imported_through_the_browser(app: Application) -> 
             .await?,
         3
     );
+    assert!(pending_files(&disk).await?.is_empty());
 
     Ok(())
+}
+
+async fn pending_files(disk: &FakeDisk) -> laravel::Result<Vec<String>> {
+    disk.files("imports").try_collect().await
 }
 
 #[laravel::test]

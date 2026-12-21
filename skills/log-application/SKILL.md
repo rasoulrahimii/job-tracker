@@ -1,6 +1,6 @@
 ---
 name: log-application
-description: Record a job application the user just filled in or sent into their Job Tracker, through the tracker's MCP tools, reading the final answers from the open form in the browser. Use after apply-job, or when the user says they applied somewhere and wants it tracked.
+description: Record a job application the user just filled in or sent into their Job Tracker, reading the final answers from the open form in the browser. Works with the tracker's MCP server and with the browser version of the tracker. Use after apply-job, or when the user says they applied somewhere and wants it tracked.
 ---
 
 # Log an application to Job Tracker
@@ -18,17 +18,21 @@ If you have no browser tool, work from what is in the conversation and what the 
 
 ## 2. Build the application
 
-Target: the user's **Job Tracker**, through its MCP server (`job-tracker`). The tools are `search_applications`, `get_application`, `add_application`, `update_application`, `add_timeline_event` and `list_categories`. Load them with ToolSearch if they are deferred.
+Target: the user's **Job Tracker**. Its tools are `search_applications`, `get_application`, `add_application`, `update_application`, `add_timeline_event` and `list_categories`, and they are the same wherever the tracker runs. Use the first of these that is available:
 
-If the tracker's tools are not available in this session, stop and tell the user: the tracker's MCP server has to be registered with their assistant first. The tracker's README explains how, under "Using it from an AI assistant (MCP)". Do not record the application anywhere else instead.
+1. **The MCP server** (`job-tracker`), when the user runs the tracker as a server. Load the tools with ToolSearch if they are deferred.
+2. **The tracker's page**, when the user keeps the tracker in their browser. Open the tracker's address (ask for it, or take it from the `apply-job` profile's "Job Tracker address") in a tab of the *same browser the user uses it in*: their data lives in that browser and nowhere else. Call the tools from the page with your browser tool's JavaScript: `await window.jobTracker.call('add_application', { company_name: 'Acme', position: 'Engineer' })`. It answers `{ ok: true, result }` or `{ ok: false, error }`, and `window.jobTracker.tools` lists every tool with its arguments. The tool names and arguments below apply unchanged.
+3. **The tracker's form**, if you can open the tracker's page but cannot run JavaScript in it. Open `<tracker address>/applications/create` (for the browser version, `<tracker address>#/applications/create`), fill in the form with the values below, and leave the **Add application** button for the user to click.
+
+If none of these is possible, stop and tell the user how to make the tracker reachable: register its MCP server (the tracker's README explains how, under "Using it from an AI assistant"), or open the browser version in the browser this assistant controls. Do not record the application anywhere else instead.
 
 | Field | What to put |
 |---|---|
 | `company_name` | The company's name. If the posting is under a brand or a parent company, give both, such as `Acme (Globex)` |
 | `position` | The exact title from the posting |
 | `category` | See below |
-| `status` | `applied` |
-| `applied_on` | Today, as `YYYY-MM-DD` |
+| `status` | `applied`, unless `apply-job` asked for `saved` because it has not submitted yet |
+| `applied_on` | Today, as `YYYY-MM-DD`. Leave it out when the status is `saved` |
 | `location` | The city or country. Leave it out if the role is simply remote |
 | `work_mode` | `remote`, `hybrid` or `onsite`, as the posting says |
 | `job_url` | The posting's URL |
@@ -58,4 +62,4 @@ Later news about an application (an interview, an assignment, an offer, a reject
 
 One or two lines: the application's link in the tracker (the `url` the tool returns), and anything left blank, such as a salary range the posting did not give.
 
-Do not change other applications, never delete anything, and never submit the application form.
+Do not change other applications and never delete anything. This skill never submits the application form: when `apply-job` runs it before submitting (`--force --log`), the submitting is `apply-job`'s step, under its own rules.

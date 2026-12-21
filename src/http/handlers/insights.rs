@@ -1,20 +1,9 @@
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
-use laravel::time::civil::Date;
-use serde::Serialize;
 
 use crate::actions;
+use crate::http::handlers::applications::Activity;
 use crate::models::TimelineEvent;
-
-#[derive(Serialize)]
-struct Activity {
-    id: i64,
-    kind: &'static str,
-    title: Option<String>,
-    happened_on: Option<Date>,
-    application_id: i64,
-    company_name: String,
-}
 
 pub async fn show() -> laravel::Result<Page> {
     let insights = actions::insights::summarise().await?;
@@ -28,14 +17,7 @@ pub async fn show() -> laravel::Result<Page> {
         .get()
         .await?
         .into_iter()
-        .map(|event| Activity {
-            id: event.id,
-            kind: event.kind.key(),
-            title: event.title.clone(),
-            happened_on: event.happened_on,
-            application_id: event.job_application_id,
-            company_name: event.job_application.company_name.clone(),
-        })
+        .map(Activity::from)
         .collect();
 
     head::merge(Head::new().title("Insights"));

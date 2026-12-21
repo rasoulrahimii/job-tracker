@@ -4,6 +4,7 @@
 
 mod tools;
 
+use job_tracker_core::tools::INSTRUCTIONS;
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
@@ -14,11 +15,6 @@ const PARSE_ERROR: i64 = -32700;
 const INVALID_REQUEST: i64 = -32600;
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
-
-const INSTRUCTIONS: &str = "Job Tracker holds the user's job applications: where they applied, each application's \
-status, and a timeline of interviews, assignments, offers and rejections. Search before adding, so the same \
-application isn't recorded twice. Record what happens to an application as timeline events: an interview or a \
-rejection moves the status forward by itself. Dates are written as YYYY-MM-DD.";
 
 /// Serve until the client closes standard input.
 pub async fn serve() -> laravel::Result<()> {

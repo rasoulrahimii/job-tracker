@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 const ORIGIN: &str = "http://localhost:8000";
 
 async fn owner() -> laravel::Result<User> {
-    create!(User {
+    create!(User::factory() {
         username: "owner",
         password: "correct horse battery"
     })
@@ -22,11 +22,7 @@ async fn owner() -> laravel::Result<User> {
 #[laravel::test]
 async fn once_a_user_exists_every_page_needs_a_sign_in(app: Application) -> laravel::Result<()> {
     owner().await?;
-    create!(JobApplication {
-        company_name: "Acme",
-        position: "Engineer"
-    })
-    .await?;
+    JobApplication::factory().create().await?;
 
     for page in ["/", "/board", "/insights", "/import", "/settings", "/export"] {
         app.get(page).await.assert_redirect_to("/login");
@@ -144,6 +140,39 @@ async fn sign_in_can_be_turned_off_again(app: Application) -> laravel::Result<()
     assert!(!User::is_registered().await?);
 
     app.get("/").await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_owner_can_change_the_username_and_password(app: Application) -> laravel::Result<()> {
+    let owner = owner().await?;
+
+    app.put("/account")
+        .acting_as(&owner)
+        .from("/settings")
+        .form([("username", "someone-else"), ("current_password", "wrong")])
+        .await
+        .assert_redirect_back_with_errors(&["current_password"]);
+
+    app.put("/account")
+        .acting_as(&owner)
+        .form([
+            ("username", "Renamed"),
+            ("current_password", "correct horse battery"),
+            ("password", "a brand new password"),
+            ("password_confirmation", "a brand new password"),
+        ])
+        .await
+        .assert_redirect();
+
+    assert_eq!(User::find_or_fail(owner.id).await?.username, "renamed");
+
+    app.post("/login")
+        .form([("username", "renamed"), ("password", "a brand new password")])
+        .await
+        .assert_redirect_to("/")
+        .assert_authenticated_as(&owner);
 
     Ok(())
 }
@@ -327,6 +356,51 @@ async fn a_passkey_response_for_another_site_or_challenge_is_refused(app: Applic
 }
 
 #[laravel::test]
+async fn the_owner_can_remove_a_passkey(app: Application) -> laravel::Result<()> {
+    let owner = owner().await?;
+    let passkey = Passkey::factory().for_(Passkey::user, &owner).create().await?;
+
+    app.get("/settings")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("Settings")
+        .has_count("passkeys", 1)
+        .equals("passkeys.0.id", passkey.id)
+        .missing("passkeys.0.public_key");
+
+    app.delete(format!("/passkeys/{}", passkey.id))
+        .await
+        .assert_redirect_to("/login");
+
+    app.assert_model_exists(&passkey).await;
+
+    app.delete(format!("/passkeys/{}", passkey.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    app.assert_model_missing(&passkey).await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_passkey_of_another_account_cannot_be_removed(app: Application) -> laravel::Result<()> {
+    let owner = owner().await?;
+    let passkey = Passkey::factory().create().await?;
+
+    app.delete(format!("/passkeys/{}", passkey.id))
+        .acting_as(&owner)
+        .await
+        .assert_not_found();
+
+    app.assert_model_exists(&passkey).await;
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn guests_cannot_add_passkeys(app: Application) -> laravel::Result<()> {
     owner().await?;
 
@@ -344,14 +418,7 @@ async fn guests_cannot_add_passkeys(app: Application) -> laravel::Result<()> {
 async fn a_locked_out_owner_can_turn_sign_in_off_from_the_command_line(app: Application) -> laravel::Result<()> {
     let owner = owner().await?;
 
-    create!(Passkey {
-        user_id: owner.id,
-        name: "Touch ID",
-        credential_id: "credential",
-        public_key: "key",
-        algorithm: -7
-    })
-    .await?;
+    Passkey::factory().for_(Passkey::user, &owner).create().await?;
 
     app.command("sign-in:disable --force").await.assert_successful();
 

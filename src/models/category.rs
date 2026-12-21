@@ -34,21 +34,32 @@ impl Category {
             .await
     }
 
-    /// Find a category by name, or create it with the next free color.
+    /// Find a category by name, or add it to the end of the list.
     pub async fn named(name: &str) -> laravel::Result<Category> {
-        if let Some(category) = Category::first_where(Category::name.eq(name)).await? {
-            return Ok(category);
-        }
+        let position = Self::next_position().await?;
 
-        let count = Category::query().count().await?;
-        let color = Self::COLORS[usize::try_from(count).unwrap_or(0) % Self::COLORS.len()];
-
-        create!(Category {
-            name,
-            color,
-            position: i64::try_from(count).unwrap_or(0),
-        })
+        Category::first_or_create(
+            Category::name.eq(name),
+            create!(Category {
+                color: Self::color_at(position),
+                position,
+                ..
+            }),
+        )
         .await
+    }
+
+    pub async fn next_position() -> laravel::Result<i64> {
+        let count = Category::query().count().await?;
+
+        Ok(i64::try_from(count).unwrap_or(i64::MAX))
+    }
+
+    /// New categories take the colors in turn, so neighbours in the list look different.
+    pub fn color_at(position: i64) -> &'static str {
+        let index = usize::try_from(position).unwrap_or(0) % Self::COLORS.len();
+
+        Self::COLORS[index]
     }
 }
 

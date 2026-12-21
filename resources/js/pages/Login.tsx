@@ -1,5 +1,5 @@
 import { useForm } from '@inertiajs/react';
-import { BriefcaseBusiness, Fingerprint } from 'lucide-react';
+import { Fingerprint } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { useEffect, useState } from 'react';
 
@@ -39,17 +39,15 @@ export default function Login({ name, has_passkeys }: Props) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10">
             <div className="w-full max-w-sm">
-                <div className="mb-6 flex flex-col items-center gap-3 text-center">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-white shadow-sm">
-                        <BriefcaseBusiness className="size-6" />
-                    </span>
-                    <div>
-                        <h1 className="text-xl font-semibold tracking-tight text-ink">{name}</h1>
-                        <p className="mt-0.5 text-sm text-muted">Sign in to see your applications.</p>
+                <div className="mb-7">
+                    <div className="flex items-center gap-2.5">
+                        <span aria-hidden className="h-7 w-3.5 -skew-x-12 rounded-[4px] bg-marker" />
+                        <h1 className="display text-[2rem] text-ink">{name}</h1>
                     </div>
+                    <p className="mt-2 text-[15px] text-muted">Sign in to see your applications.</p>
                 </div>
 
-                <div className="rounded-2xl bg-surface p-6 shadow-card ring-1 ring-line">
+                <div className="rounded-sheet bg-surface p-6 ring-1 ring-line">
                     {passkeys && (
                         <>
                             <Button variant="primary" className="h-10 w-full" onClick={usePasskey} disabled={waiting}>

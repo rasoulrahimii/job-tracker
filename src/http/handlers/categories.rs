@@ -27,18 +27,14 @@ pub struct EditCategory {
 }
 
 pub async fn store(Valid(input): Valid<NewCategory>) -> laravel::Result<Redirect> {
-    let count = Category::query().count().await?;
-    let position = i64::try_from(count).unwrap_or(0);
-    let color = input
-        .color
-        .clone()
-        .unwrap_or_else(|| Category::COLORS[position.unsigned_abs() as usize % Category::COLORS.len()].to_owned());
+    let position = Category::next_position().await?;
+    let color = input.color.unwrap_or_else(|| Category::color_at(position).to_owned());
 
     let category = create!(Category {
         color,
         position,
         name: input.name,
-        description: input.description
+        description: input.description,
     })
     .await?;
 

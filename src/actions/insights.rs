@@ -8,9 +8,9 @@ use crate::support::day;
 #[derive(db::FromRow)]
 struct Row {
     id: i64,
-    status: String,
+    status: Status,
     category_id: Option<i64>,
-    work_mode: Option<String>,
+    work_mode: Option<WorkMode>,
     source: Option<String>,
     applied_on: Option<Date>,
 }
@@ -24,25 +24,20 @@ pub async fn summarise() -> laravel::Result<Insights> {
 
     let facts: Vec<Fact> = rows
         .into_iter()
-        .filter_map(|row| {
-            Some(Fact {
-                id: row.id,
-                status: Status::from_key(&row.status)?,
-                category_id: row.category_id,
-                work_mode: row.work_mode.as_deref().and_then(WorkMode::from_key),
-                source: row.source,
-                applied_on: row.applied_on.and_then(day),
-            })
+        .map(|row| Fact {
+            id: row.id,
+            status: row.status,
+            category_id: row.category_id,
+            work_mode: row.work_mode,
+            source: row.source,
+            applied_on: row.applied_on.and_then(day),
         })
         .collect();
 
     let events: Vec<(i64, EventKind)> = db::table("timeline_events")
         .select(["job_application_id", "kind"])
-        .get::<(i64, String)>()
-        .await?
-        .into_iter()
-        .filter_map(|(application, kind)| Some((application, EventKind::from_key(&kind)?)))
-        .collect();
+        .get()
+        .await?;
 
     let categories: Vec<CategoryName> = Category::ordered()
         .await?

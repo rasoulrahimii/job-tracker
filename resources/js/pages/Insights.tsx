@@ -1,10 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BarChart3 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Card, EmptyState } from '@/components/ui';
-import AppLayout, { PageHeader } from '@/layouts/AppLayout';
-import { cx, formatDate, relativeDay } from '@/lib/format';
+import AppLayout, { Page, PageHeader } from '@/layouts/AppLayout';
+import { cx, formatDate, plural, relativeDay } from '@/lib/format';
 import { categoryDot, eventKindMeta, statusMeta } from '@/lib/statuses';
 import type { Activity, SharedProps } from '@/types';
 
@@ -56,15 +55,15 @@ export default function Insights({ totals, funnel, statuses, months, categories,
 
     if (totals.total === 0) {
         return (
-            <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+            <Page>
                 <PageHeader title="Insights" />
                 <Card>
-                    <EmptyState icon={<BarChart3 className="size-6" />} title="Nothing to chart yet">
-                        Once you have a few applications, this page shows your response rate, where applications stall,
-                        and how each category is doing.
+                    <EmptyState title="Nothing to count yet">
+                        Once you have a few applications, this page shows how many hear back, where they stall, and how
+                        each category is doing.
                     </EmptyState>
                 </Card>
-            </div>
+            </Page>
         );
     }
 
@@ -72,11 +71,23 @@ export default function Insights({ totals, funnel, statuses, months, categories,
     const shownStatuses = statuses.filter((status) => status.count > 0);
 
     return (
-        <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
-            <PageHeader title="Insights" subtitle="How your search is going, across every category." />
+        <Page>
+            <PageHeader title="Insights" />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                <Stat label="Applications" value={totals.total} hint={`${totals.active} still active`} />
+            <p className="display max-w-3xl text-2xl leading-[1.2] text-ink sm:text-[2rem]">
+                {totals.sent === 0 ? (
+                    <>Nothing sent yet. {plural(totals.total, 'application')} saved for later.</>
+                ) : (
+                    <>
+                        Of <Figure>{totals.sent}</Figure> {totals.sent === 1 ? 'application' : 'applications'} sent,{' '}
+                        <Figure>{totals.heard_back}</Figure> heard back and <Figure>{totals.interviewed}</Figure>{' '}
+                        reached an interview.
+                    </>
+                )}
+            </p>
+
+            <dl className="grid grid-cols-2 border-y border-line sm:grid-cols-3 lg:grid-cols-5 lg:divide-x lg:divide-line">
+                <Stat label="Tracked" value={totals.total} hint={`${totals.active} still in play`} />
                 <Stat
                     label="Heard back"
                     value={percent(totals.heard_back, totals.sent)}
@@ -85,32 +96,34 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                 <Stat
                     label="Got interviews"
                     value={percent(totals.interviewed, totals.sent)}
-                    hint={`${totals.interviewed} applications`}
+                    hint={plural(totals.interviewed, 'application')}
                 />
-                <Stat label="Offers" value={totals.offers} hint={percent(totals.offers, totals.sent) + ' of sent'} />
+                <Stat label="Offers" value={totals.offers} hint={`${percent(totals.offers, totals.sent)} of sent`} />
                 <Stat
                     label="No response"
                     value={percent(totals.no_response, totals.sent)}
                     hint={`${totals.no_response} went quiet`}
                 />
-            </div>
+            </dl>
 
-            <div className="grid gap-5 lg:grid-cols-2">
-                <Card className="p-5">
-                    <Title>Funnel</Title>
-                    <ul className="space-y-3">
+            <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+                <section>
+                    <Title>How far they get</Title>
+                    <ul className="space-y-3.5">
                         {funnel.map((step) => (
                             <li key={step.key}>
-                                <div className="mb-1 flex items-baseline justify-between text-sm">
-                                    <span className="text-ink">{step.label}</span>
-                                    <span className="text-muted tabular-nums">
-                                        {step.count}{' '}
-                                        <span className="text-faint">· {percent(step.count, funnel[0].count)}</span>
+                                <div className="mb-1.5 flex items-baseline justify-between text-sm">
+                                    <span className="font-medium text-ink">{step.label}</span>
+                                    <span className="text-ink tabular-nums">
+                                        {step.count}
+                                        <span className="ml-2 inline-block w-10 text-right text-faint">
+                                            {percent(step.count, funnel[0].count)}
+                                        </span>
                                     </span>
                                 </div>
-                                <div className="h-2.5 overflow-hidden rounded-full bg-subtle">
+                                <div className="h-2 bg-line">
                                     <div
-                                        className="h-full rounded-full bg-accent"
+                                        className="h-full bg-ink"
                                         style={{
                                             width: `${funnel[0].count === 0 ? 0 : Math.max(step.count > 0 ? 1.5 : 0, (step.count / funnel[0].count) * 100)}%`,
                                         }}
@@ -119,11 +132,11 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                             </li>
                         ))}
                     </ul>
-                </Card>
+                </section>
 
-                <Card className="p-5">
-                    <Title>Where applications stand</Title>
-                    <div className="flex h-3 overflow-hidden rounded-full bg-subtle">
+                <section>
+                    <Title>Where they stand now</Title>
+                    <div className="flex h-2 gap-px overflow-hidden">
                         {shownStatuses.map((status) => (
                             <div
                                 key={status.key}
@@ -133,28 +146,28 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                             />
                         ))}
                     </div>
-                    <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2">
+                    <ul className="mt-4 grid grid-cols-2 gap-x-8">
                         {shownStatuses.map((status) => (
-                            <li key={status.key}>
+                            <li key={status.key} className="border-b border-line">
                                 <Link
                                     href={`/?status=${status.key}`}
-                                    className="flex items-center gap-2 rounded-md text-sm hover:text-accent"
+                                    className="group flex items-center gap-2 py-2 text-sm"
                                 >
                                     <span className={cx('size-2 rounded-full', statusMeta(status.key).dot)} />
-                                    <span className="flex-1 text-ink">{status.label}</span>
-                                    <span className="text-muted tabular-nums">{status.count}</span>
+                                    <span className="flex-1 text-ink group-hover:underline">{status.label}</span>
+                                    <span className="text-ink tabular-nums">{status.count}</span>
                                 </Link>
                             </li>
                         ))}
                     </ul>
-                </Card>
+                </section>
             </div>
 
             {months.length > 0 && (
-                <Card className="p-5">
-                    <Title>Applications per month</Title>
+                <section>
+                    <Title>Sent per month</Title>
                     <div className="scrollbar-thin overflow-x-auto overflow-y-hidden">
-                        <div className="flex h-44 min-w-max items-end gap-2 pt-5">
+                        <div className="flex h-44 min-w-max items-end gap-1.5 pt-5">
                             {months.map((month, index) => {
                                 const [year, number] = month.key.split('-');
                                 const previousYear = months[index - 1]?.key.split('-')[0];
@@ -163,11 +176,11 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                                     return (
                                         <div
                                             key={month.key}
-                                            className="flex h-full w-9 flex-col items-center justify-end gap-1.5"
+                                            className="flex h-full w-10 flex-col items-center justify-end gap-1.5"
                                             title="Quiet months"
                                         >
                                             <span className="text-faint">⋯</span>
-                                            <span className="text-[11px] leading-none text-transparent">·</span>
+                                            <span className="text-[11px] leading-none text-transparent">.</span>
                                         </div>
                                     );
                                 }
@@ -175,15 +188,14 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                                 return (
                                     <div
                                         key={month.key}
-                                        className="flex h-full w-9 flex-col items-center justify-end gap-1.5"
+                                        className="flex h-full w-10 flex-col items-center justify-end gap-1.5"
                                     >
-                                        <span className="text-[11px] text-muted tabular-nums">{month.count || ''}</span>
+                                        <span className="text-xs font-medium text-ink tabular-nums">
+                                            {month.count || ''}
+                                        </span>
                                         <div
                                             title={`${MONTHS[Number(number) - 1]} ${year}: ${month.count}`}
-                                            className={cx(
-                                                'w-full rounded-t-md',
-                                                month.count > 0 ? 'bg-accent' : 'bg-line',
-                                            )}
+                                            className={cx('w-full', month.count > 0 ? 'bg-ink' : 'bg-line')}
                                             style={{
                                                 height:
                                                     month.count > 0
@@ -191,10 +203,10 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                                                         : '2px',
                                             }}
                                         />
-                                        <span className="text-[11px] leading-none text-faint">
+                                        <span className="text-[11px] leading-none text-muted">
                                             {MONTHS[Number(number) - 1]}
                                             {year !== previousYear && (
-                                                <span className="block pt-0.5 text-[10px]">{year}</span>
+                                                <span className="block pt-0.5 text-[10px] text-faint">{year}</span>
                                             )}
                                         </span>
                                     </div>
@@ -202,33 +214,31 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                             })}
                         </div>
                     </div>
-                </Card>
+                </section>
             )}
 
-            <Card className="overflow-hidden">
-                <div className="px-5 pt-5">
-                    <Title>By category</Title>
-                </div>
+            <section>
+                <Title>By category</Title>
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                         <thead>
-                            <tr className="border-y border-line text-xs font-medium text-faint">
-                                <th className="px-5 py-2 font-medium">Category</th>
-                                <th className="px-3 py-2 text-right font-medium">Applications</th>
-                                <th className="px-3 py-2 text-right font-medium">Active</th>
-                                <th className="px-3 py-2 text-right font-medium">Interviews</th>
-                                <th className="px-3 py-2 text-right font-medium">Offers</th>
-                                <th className="px-5 py-2 text-right font-medium">Rejected</th>
+                            <tr className="border-y border-line text-[13px] text-muted">
+                                <th className="py-2.5 pr-3 font-medium">Category</th>
+                                <th className="px-3 py-2.5 text-right font-medium">Tracked</th>
+                                <th className="px-3 py-2.5 text-right font-medium">In play</th>
+                                <th className="px-3 py-2.5 text-right font-medium">Interviews</th>
+                                <th className="px-3 py-2.5 text-right font-medium">Offers</th>
+                                <th className="py-2.5 pl-3 text-right font-medium">Rejected</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-line">
+                        <tbody className="divide-y divide-line border-b border-line">
                             {categories.map((category) => (
                                 <tr key={category.id ?? 'none'}>
-                                    <td className="px-5 py-2.5">
-                                        <span className="inline-flex items-center gap-2 font-medium text-ink">
+                                    <td className="py-3 pr-3">
+                                        <span className="inline-flex items-center gap-2 font-semibold text-ink">
                                             <span className={cx('size-2 rounded-full', categoryDot(category.color))} />
                                             {category.id ? (
-                                                <Link href={`/?category=${category.id}`} className="hover:text-accent">
+                                                <Link href={`/?category=${category.id}`} className="hover:underline">
                                                     {category.name}
                                                 </Link>
                                             ) : (
@@ -236,42 +246,42 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                                             )}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">{category.total}</td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">{category.active}</td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">
-                                        {category.interviewed}{' '}
-                                        <span className="text-faint">
-                                            · {percent(category.interviewed, category.total)}
+                                    <td className="px-3 py-3 text-right tabular-nums">{category.total}</td>
+                                    <td className="px-3 py-3 text-right tabular-nums">{category.active}</td>
+                                    <td className="px-3 py-3 text-right tabular-nums">
+                                        {category.interviewed}
+                                        <span className="ml-2 inline-block w-10 text-faint">
+                                            {percent(category.interviewed, category.total)}
                                         </span>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums">{category.offers}</td>
-                                    <td className="px-5 py-2.5 text-right tabular-nums">{category.rejected}</td>
+                                    <td className="px-3 py-3 text-right tabular-nums">{category.offers}</td>
+                                    <td className="py-3 pl-3 text-right tabular-nums">{category.rejected}</td>
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
-            </Card>
+            </section>
 
-            <div className="grid gap-5 lg:grid-cols-3">
-                <Card className="p-5">
+            <div className="grid gap-x-12 gap-y-10 lg:grid-cols-3">
+                <section>
                     <Title>Work mode</Title>
                     <Bars items={work_modes.filter((item) => item.count > 0)} />
-                </Card>
-                <Card className="p-5">
+                </section>
+                <section>
                     <Title>Where you found them</Title>
                     {sources.length > 0 ? (
                         <Bars items={sources} />
                     ) : (
                         <p className="text-sm text-muted">No sources recorded.</p>
                     )}
-                </Card>
-                <Card className="p-5">
+                </section>
+                <section>
                     <Title>Recent activity</Title>
                     {recent.length === 0 ? (
-                        <p className="text-sm text-muted">Timeline entries will show up here.</p>
+                        <p className="text-sm text-muted">Timeline entries show up here.</p>
                     ) : (
-                        <ul className="-mx-2 space-y-0.5">
+                        <ul className="divide-y divide-line border-y border-line">
                             {recent.map((event) => {
                                 const kind = eventKindMeta(event.kind);
 
@@ -279,18 +289,12 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                                     <li key={event.id}>
                                         <Link
                                             href={`/applications/${event.application_id}`}
-                                            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-subtle"
+                                            className="group flex items-baseline gap-2.5 py-2"
                                         >
-                                            <span
-                                                className={cx(
-                                                    'flex size-6 shrink-0 items-center justify-center rounded-full',
-                                                    kind.tone,
-                                                )}
-                                            >
-                                                <kind.icon className="size-3.5" />
-                                            </span>
                                             <span className="min-w-0 flex-1 truncate text-sm">
-                                                <span className="font-medium text-ink">{event.company_name}</span>{' '}
+                                                <span className="font-semibold text-ink group-hover:underline">
+                                                    {event.company_name}
+                                                </span>{' '}
                                                 <span className="text-muted">{event.title ?? kind.label}</span>
                                             </span>
                                             <span
@@ -305,25 +309,29 @@ export default function Insights({ totals, funnel, statuses, months, categories,
                             })}
                         </ul>
                     )}
-                </Card>
+                </section>
             </div>
-        </div>
+        </Page>
     );
 }
 
 Insights.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;
 
+function Figure({ children }: { children: ReactNode }) {
+    return <span className="mark-inline tabular-nums">{children}</span>;
+}
+
 function Title({ children }: { children: ReactNode }) {
-    return <h2 className="mb-4 text-sm font-semibold text-ink">{children}</h2>;
+    return <h2 className="display mb-4 text-xl text-ink">{children}</h2>;
 }
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint: string }) {
     return (
-        <Card className="p-4">
-            <div className="text-xs font-medium text-faint">{label}</div>
-            <div className="mt-1 text-2xl font-semibold tracking-tight text-ink tabular-nums">{value}</div>
-            <div className="mt-0.5 text-xs text-muted">{hint}</div>
-        </Card>
+        <div className="py-4 lg:px-5 lg:first:pl-0">
+            <dt className="text-[13px] text-muted">{label}</dt>
+            <dd className="display mt-1 text-[2rem] text-ink tabular-nums">{value}</dd>
+            <dd className="mt-1 text-xs text-faint">{hint}</dd>
+        </div>
     );
 }
 
@@ -331,18 +339,15 @@ function Bars({ items }: { items: Count[] }) {
     const peak = Math.max(1, ...items.map((item) => item.count));
 
     return (
-        <ul className="space-y-2.5">
+        <ul className="space-y-3">
             {items.map((item) => (
                 <li key={item.key}>
                     <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
                         <span className="truncate text-ink">{item.label}</span>
-                        <span className="text-muted tabular-nums">{item.count}</span>
+                        <span className="text-ink tabular-nums">{item.count}</span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-subtle">
-                        <div
-                            className="h-full rounded-full bg-accent/80"
-                            style={{ width: `${(item.count / peak) * 100}%` }}
-                        />
+                    <div className="h-1.5 bg-line">
+                        <div className="h-full bg-ink" style={{ width: `${(item.count / peak) * 100}%` }} />
                     </div>
                 </li>
             ))}

@@ -1,10 +1,10 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { MessagesSquare, Plus, Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type { DragEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
 import { updateStatus } from '@/components/status';
-import { Avatar, Select } from '@/components/ui';
+import { Select } from '@/components/ui';
 import AppLayout, { PageHeader } from '@/layouts/AppLayout';
 import { cx, firstLine, plural, relativeDay } from '@/lib/format';
 import { statusMeta } from '@/lib/statuses';
@@ -60,43 +60,48 @@ export default function Board({ columns, filters }: Props) {
     }
 
     return (
-        <div className="flex h-[calc(100vh-3.5rem)] flex-col gap-4 px-4 py-6 sm:px-6 lg:h-screen lg:py-8">
-            <PageHeader title="Board" subtitle="Drag a card to another column to change its status." />
+        <div className="mx-auto flex h-[calc(100dvh-8rem)] max-w-[112rem] flex-col gap-6 px-4 pt-7 sm:px-6 lg:h-[calc(100dvh-3.5rem)] lg:px-8 lg:pt-10">
+            <PageHeader
+                title="Board"
+                subtitle="Drag an application to another column to move it along."
+                actions={
+                    <>
+                        <div className="relative w-56">
+                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(event) => onSearch(event.target.value)}
+                                placeholder="Search"
+                                aria-label="Search applications"
+                                className="h-9 w-full rounded-control bg-surface pr-3 pl-9 text-sm text-ink ring-1 ring-line-strong ring-inset placeholder:text-faint focus:ring-2 focus:ring-accent focus:outline-none"
+                            />
+                        </div>
+                        {categories.length > 0 && (
+                            <Select
+                                aria-label="Category"
+                                variant="filter"
+                                width="w-48"
+                                value={filters.category ?? ''}
+                                onChange={(event) => visit({ category: event.target.value || null })}
+                            >
+                                <option value="">Every search</option>
+                                {categories.map((category) => (
+                                    <option key={category.id} value={category.id}>
+                                        {category.name}
+                                    </option>
+                                ))}
+                            </Select>
+                        )}
+                    </>
+                }
+            />
 
-            <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-56 flex-1 sm:max-w-sm">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
-                    <input
-                        type="search"
-                        value={search}
-                        onChange={(event) => onSearch(event.target.value)}
-                        placeholder="Search…"
-                        aria-label="Search applications"
-                        className="h-10 w-full rounded-xl bg-surface pr-3 pl-9 text-sm text-ink shadow-card ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-accent focus:outline-none"
-                    />
-                </div>
-                {categories.length > 0 && (
-                    <Select
-                        aria-label="Category"
-                        variant="filter"
-                        width="w-52"
-                        value={filters.category ?? ''}
-                        onChange={(event) => visit({ category: event.target.value || null })}
-                    >
-                        <option value="">All categories</option>
-                        {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
-                                {category.name}
-                            </option>
-                        ))}
-                    </Select>
-                )}
-            </div>
-
-            <div className="scrollbar-thin -mx-4 flex min-h-0 flex-1 gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6">
+            <div className="scrollbar-thin -mx-4 flex min-h-0 flex-1 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                 {columns.map((column) => {
                     const meta = statusMeta(column.status);
                     const hidden = column.total - column.applications.length;
+                    const target = over === column.status && dragging?.status !== column.status;
 
                     return (
                         <section
@@ -108,24 +113,43 @@ export default function Board({ columns, filters }: Props) {
                             }}
                             onDragLeave={() => setOver((current) => (current === column.status ? null : current))}
                             onDrop={(event) => onDrop(event, column.status)}
-                            className={cx(
-                                'flex w-64 shrink-0 flex-col rounded-2xl bg-subtle/70 ring-1 ring-line transition-shadow',
-                                over === column.status && dragging?.status !== column.status && 'ring-2 ring-accent',
-                            )}
+                            className="flex w-64 shrink-0 flex-col"
                         >
-                            <header className="flex items-center gap-2 px-3.5 pt-3 pb-2">
-                                <span className={cx('size-2 rounded-full', meta.dot)} />
-                                <h2 className="text-sm font-semibold text-ink">{meta.label}</h2>
-                                <span className="text-xs text-faint tabular-nums">{column.total}</span>
-                                <Link
-                                    href={`/applications/create?status=${column.status}${filters.category ? `&category=${filters.category}` : ''}`}
-                                    aria-label={`Add an application as ${meta.label}`}
-                                    className="ml-auto rounded-md p-1 text-faint hover:bg-surface hover:text-ink"
-                                >
-                                    <Plus className="size-4" />
-                                </Link>
+                            <header className="pr-4">
+                                <div className="flex items-baseline gap-2">
+                                    <span
+                                        className={cx(
+                                            'display text-[1.75rem] tabular-nums',
+                                            column.total === 0 ? 'text-faint' : 'text-ink',
+                                        )}
+                                    >
+                                        {column.total}
+                                    </span>
+                                    <h2 className="text-sm font-semibold text-ink">{meta.label}</h2>
+                                    <Link
+                                        href={`/applications/create?status=${column.status}${filters.category ? `&category=${filters.category}` : ''}`}
+                                        aria-label={`Add an application as ${meta.label}`}
+                                        className="-my-1 ml-auto rounded-control p-1.5 text-faint hover:bg-subtle hover:text-ink"
+                                    >
+                                        <Plus className="size-4" />
+                                    </Link>
+                                </div>
                             </header>
-                            <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2">
+                            <div className="relative mt-2 h-2.5">
+                                <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-line-strong" />
+                                <span
+                                    className={cx(
+                                        'absolute top-0 left-0 size-2.5 rounded-full ring-4 ring-canvas',
+                                        meta.dot,
+                                    )}
+                                />
+                            </div>
+                            <div
+                                className={cx(
+                                    'scrollbar-thin mt-3 mr-4 min-h-0 flex-1 space-y-2 overflow-y-auto rounded-sheet p-0.5 transition-colors',
+                                    target && 'bg-marker-wash/40',
+                                )}
+                            >
                                 {column.applications.map((application) => (
                                     <article
                                         key={application.id}
@@ -140,50 +164,43 @@ export default function Board({ columns, filters }: Props) {
                                             setOver(null);
                                         }}
                                         className={cx(
-                                            'cursor-grab rounded-xl bg-surface p-3 shadow-card ring-1 ring-line transition-opacity active:cursor-grabbing',
+                                            'cursor-grab rounded-control bg-surface px-3 py-2.5 ring-1 ring-line transition-opacity hover:ring-line-strong active:cursor-grabbing',
                                             dragging?.id === application.id && 'opacity-40',
                                         )}
                                     >
                                         <Link
                                             href={`/applications/${application.id}`}
                                             draggable={false}
-                                            className="flex items-start gap-2.5"
+                                            className="block"
                                         >
-                                            <Avatar name={application.company_name} size="sm" />
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block truncate text-sm font-medium text-ink">
-                                                    {application.company_name}
-                                                </span>
-                                                <span className="line-clamp-2 text-[13px] leading-snug text-muted">
-                                                    {firstLine(application.position)}
-                                                </span>
+                                            <span className="block truncate text-sm font-semibold text-ink">
+                                                {application.company_name}
+                                            </span>
+                                            <span className="line-clamp-2 text-[13px] leading-snug text-muted">
+                                                {firstLine(application.position)}
                                             </span>
                                         </Link>
-                                        <div className="mt-2 flex items-center gap-2 text-xs text-faint">
+                                        <div className="mt-1.5 flex items-center gap-2 text-xs text-faint">
                                             <span>
                                                 {application.applied_on
                                                     ? relativeDay(application.applied_on, today)
                                                     : 'Not applied'}
                                             </span>
                                             {application.interviews > 0 && (
-                                                <span
-                                                    className="ml-auto inline-flex items-center gap-1 text-violet-600 dark:text-violet-300"
-                                                    title={plural(application.interviews, 'interview')}
-                                                >
-                                                    <MessagesSquare className="size-3" />
-                                                    {application.interviews}
+                                                <span className="ml-auto text-muted">
+                                                    {plural(application.interviews, 'interview')}
                                                 </span>
                                             )}
                                         </div>
                                     </article>
                                 ))}
                                 {column.applications.length === 0 && (
-                                    <p className="px-2 py-6 text-center text-xs text-faint">{meta.hint}</p>
+                                    <p className="px-1 py-3 text-[13px] leading-snug text-faint">{meta.hint}</p>
                                 )}
                                 {hidden > 0 && (
                                     <Link
                                         href={`/?status=${column.status}${filters.category ? `&category=${filters.category}` : ''}`}
-                                        className="block rounded-lg px-2 py-2 text-center text-xs font-medium text-accent hover:bg-surface"
+                                        className="block rounded-control px-2 py-2 text-center text-xs font-semibold text-accent hover:bg-subtle"
                                     >
                                         See all {column.total} in the list
                                     </Link>

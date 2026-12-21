@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::storage;
 use serde::{Deserialize, Serialize};
 
+use crate::http::handlers::imports;
 use crate::support::spreadsheet::Table;
 
 pub const SESSION_KEY: &str = "import.file";
@@ -44,7 +45,7 @@ pub async fn store(session: Session, Valid(input): Valid<Upload>) -> laravel::Re
 
     session.put(SESSION_KEY, PendingFile { path, name });
 
-    Ok(redirect!(crate::http::handlers::imports::create))
+    Ok(redirect!(imports::create))
 }
 
 pub async fn destroy(session: Session) -> laravel::Result<Redirect> {
@@ -52,5 +53,5 @@ pub async fn destroy(session: Session) -> laravel::Result<Redirect> {
 
     inertia::flash("toast", "Import cancelled")?;
 
-    Ok(redirect!(crate::http::handlers::imports::create))
+    Ok(redirect!(imports::create))
 }

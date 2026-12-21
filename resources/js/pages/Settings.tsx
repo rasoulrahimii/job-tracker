@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArchiveRestore,
+    Bookmark,
     Check,
     Download,
     Fingerprint,
@@ -18,7 +19,9 @@ import { useEffect, useRef, useState } from 'react';
 
 import { confirm } from '@/components/confirm';
 import { Button, buttonClass, Card, Field, Input, Modal } from '@/components/ui';
-import AppLayout, { ExportLink, PageHeader } from '@/layouts/AppLayout';
+import AppLayout, { ExportLink, Page, PageHeader } from '@/layouts/AppLayout';
+import { downloadBackup } from '@/lib/backup';
+import { bookmarklet, captureTarget } from '@/lib/capture';
 import { cx, plural } from '@/lib/format';
 import { passkeyError, passkeysSupported, registerPasskey } from '@/lib/passkeys';
 import { CATEGORY_COLORS, categoryDot } from '@/lib/statuses';
@@ -49,7 +52,7 @@ export default function Settings({ categories, account, passkeys, stored }: Prop
     const { storage } = usePage<SharedProps>().props;
 
     return (
-        <div className="mx-auto max-w-3xl space-y-8 px-4 py-6 sm:px-6 lg:py-8">
+        <Page narrow>
             <PageHeader title="Settings" />
 
             <Section
@@ -58,6 +61,14 @@ export default function Settings({ categories, account, passkeys, stored }: Prop
                 description="Group applications by job search, market or anything else. Deleting a category keeps its applications."
             >
                 <Categories categories={categories} />
+            </Section>
+
+            <Section
+                id="capture"
+                title="Save a job from its posting"
+                description="A bookmark that reads the job posting you are looking at and opens a new application with the company, position, location, salary and posting text filled in."
+            >
+                <Capture storage={storage} />
             </Section>
 
             {storage === 'server' && (
@@ -94,14 +105,56 @@ export default function Settings({ categories, account, passkeys, stored }: Prop
                     </Card>
                 </Section>
             )}
-        </div>
+        </Page>
     );
 }
 
 Settings.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;
 
+function Capture({ storage }: { storage: SharedProps['storage'] }) {
+    const link = useRef<HTMLAnchorElement>(null);
+    const [clicked, setClicked] = useState(false);
+
+    // React refuses to render a javascript: address, so the bookmark's code is set on the element directly...
+    useEffect(() => {
+        link.current?.setAttribute('href', bookmarklet(captureTarget(storage)));
+    }, [storage]);
+
+    return (
+        <Card className="p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+                <a
+                    ref={link}
+                    href="#capture"
+                    draggable
+                    onClick={(event) => {
+                        event.preventDefault();
+                        setClicked(true);
+                    }}
+                    className="inline-flex h-9 cursor-grab items-center gap-2 rounded-control border-2 border-dashed border-ink px-3.5 text-sm font-semibold text-ink active:cursor-grabbing"
+                >
+                    <Bookmark className="size-4" />
+                    Save to Job Tracker
+                </a>
+                <p className="min-w-0 flex-1 text-sm text-muted">
+                    <span className={cx(clicked && 'mark-inline font-semibold text-ink')}>
+                        Drag this to your bookmarks bar.
+                    </span>{' '}
+                    Then click it on any job posting.
+                </p>
+            </div>
+            <p className="mt-4 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
+                Job boards that describe postings in the standard way fill in most of the form. Elsewhere you get the
+                page title and link, plus any text you select before clicking. What it reads goes to this tracker’s
+                address and nowhere else, and nothing is saved until you check the form and add it.
+            </p>
+        </Card>
+    );
+}
+
 /** In the browser-only build the data is this visitor's alone, and so is the job of keeping a copy. */
 function BrowserData({ stored }: { stored?: Stored }) {
+    const { today } = usePage<SharedProps>().props;
     const restore = useForm<{ file: File | null }>({ file: null });
     const input = useRef<HTMLInputElement>(null);
     const [kept, setKept] = useState<boolean | null>(null);
@@ -151,12 +204,12 @@ function BrowserData({ stored }: { stored?: Stored }) {
         >
             <Card className="divide-y divide-line">
                 <div className="flex flex-wrap items-center gap-3 p-4">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+                    <span className="flex size-10 items-center justify-center rounded-control bg-subtle text-ink">
                         <HardDrive className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
-                        <div className="font-medium text-ink">
-                            {plural(stored?.applications ?? 0, 'application')} ·{' '}
+                        <div className="font-semibold text-ink">
+                            {plural(stored?.applications ?? 0, 'application')} and{' '}
                             {plural(stored?.events ?? 0, 'timeline entry', 'timeline entries')}
                         </div>
                         <div className="text-sm text-muted">
@@ -167,7 +220,7 @@ function BrowserData({ stored }: { stored?: Stored }) {
                     </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 p-4">
-                    <Button variant="primary" onClick={() => router.get('/backup')}>
+                    <Button variant="primary" onClick={() => downloadBackup(today)}>
                         <Download className="size-4" />
                         Download a backup
                     </Button>
@@ -224,7 +277,7 @@ function Section({
     return (
         <section id={id} className="scroll-mt-6 space-y-3">
             <div>
-                <h2 className="text-base font-semibold text-ink">{title}</h2>
+                <h2 className="display text-xl text-ink">{title}</h2>
                 <p className="mt-0.5 text-sm text-muted">{description}</p>
             </div>
             {children}
@@ -246,7 +299,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (color: str
                     className={cx(
                         'flex size-6 items-center justify-center rounded-full text-white ring-offset-2 ring-offset-surface transition-shadow',
                         categoryDot(color),
-                        value === color && 'ring-2 ring-accent',
+                        value === color && 'ring-2 ring-ink',
                     )}
                 >
                     {value === color && <Check className="size-3.5" />}
@@ -279,7 +332,7 @@ function Categories({ categories }: { categories: Category[] }) {
                             <div className="min-w-0 flex-1">
                                 <Link
                                     href={`/?category=${category.id}`}
-                                    className="font-medium text-ink hover:text-accent"
+                                    className="font-medium text-ink hover:underline"
                                 >
                                     {category.name}
                                 </Link>
@@ -292,7 +345,7 @@ function Categories({ categories }: { categories: Category[] }) {
                                 type="button"
                                 aria-label={`Edit ${category.name}`}
                                 onClick={() => setEditing(category)}
-                                className="rounded-md p-1.5 text-faint hover:bg-subtle hover:text-ink"
+                                className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-ink"
                             >
                                 <Pencil className="size-4" />
                             </button>
@@ -309,7 +362,7 @@ function Categories({ categories }: { categories: Category[] }) {
                                         }
                                     });
                                 }}
-                                className="rounded-md p-1.5 text-faint hover:bg-subtle hover:text-rose-600"
+                                className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-rose-600"
                             >
                                 <Trash2 className="size-4" />
                             </button>
@@ -405,7 +458,7 @@ function EnableSignIn() {
     return (
         <Card className="p-4">
             <div className="flex flex-wrap items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-subtle text-muted">
+                <span className="flex size-10 items-center justify-center rounded-control bg-subtle text-muted">
                     <LockOpen className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -479,7 +532,7 @@ function Account({ username, origin, passkeys }: { username: string; origin: str
         <div className="space-y-3">
             <Card className="p-4">
                 <div className="flex flex-wrap items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-400/10 dark:text-emerald-300">
+                    <span className="flex size-10 items-center justify-center rounded-control bg-subtle text-ink">
                         <ShieldCheck className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -640,7 +693,7 @@ function Passkeys({ passkeys, origin }: { passkeys: Passkey[]; origin: string | 
     return (
         <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 p-4">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+                <span className="flex size-10 items-center justify-center rounded-control bg-subtle text-ink">
                     <Fingerprint className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -656,7 +709,7 @@ function Passkeys({ passkeys, origin }: { passkeys: Passkey[]; origin: string | 
             </div>
 
             {(!supported || wrongAddress) && (
-                <p className="border-t border-line bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-400/10 dark:text-amber-300">
+                <p className="border-t border-line bg-marker-wash/50 px-4 py-3 text-sm text-ink">
                     {wrongAddress
                         ? `Passkeys are tied to ${origin}. Open the tracker at that address to add or use one, or change APP_URL.`
                         : 'This browser can’t use passkeys here. They need HTTPS, or http://localhost.'}
@@ -691,7 +744,7 @@ function Passkeys({ passkeys, origin }: { passkeys: Passkey[]; origin: string | 
                                         }
                                     });
                                 }}
-                                className="rounded-md p-1.5 text-faint hover:bg-subtle hover:text-rose-600"
+                                className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-rose-600"
                             >
                                 <Trash2 className="size-4" />
                             </button>

@@ -2,20 +2,23 @@
 //!
 //! The page talks to it with JSON: first `{"op": "load", ...}` with whatever the browser has stored, then one
 //! `{"op": "request", ...}` per navigation or form submission. Each response says what to show and which
-//! records to write back to the browser's storage.
+//! records to write back to the browser's storage. An assistant's tool call arrives as `{"op": "tool", ...}`.
 
 pub mod app;
 pub mod input;
 pub mod model;
 pub mod store;
+pub mod tools;
 
 use std::cell::RefCell;
 
+use job_tracker_core::tools::{INSTRUCTIONS, definitions};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::app::{App, Request};
 use crate::store::{Counters, Data};
+use crate::tools::ToolCall;
 
 thread_local! {
     static APP: RefCell<App> = RefCell::new(App::default());
@@ -31,6 +34,8 @@ enum Call {
         counters: Counters,
     },
     Request(Request),
+    Tool(ToolCall),
+    Tools,
 }
 
 /// Answer one JSON message from the page with one JSON message.
@@ -45,6 +50,8 @@ pub fn call(message: &str) -> String {
             loaded
         }
         Ok(Call::Request(request)) => APP.with_borrow_mut(|app| json!(app.handle(&request))),
+        Ok(Call::Tool(call)) => APP.with_borrow_mut(|app| json!(app.tool(&call))),
+        Ok(Call::Tools) => json!({ "kind": "tools", "instructions": INSTRUCTIONS, "tools": definitions() }),
         Err(error) => json!({ "kind": "error", "message": error.to_string() }),
     };
 

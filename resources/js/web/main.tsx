@@ -3,6 +3,7 @@ import '../../css/app.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { expose } from './assistant';
 import { boot } from './backend';
 import { App, router, start } from './inertia';
 
@@ -23,6 +24,8 @@ async function main(): Promise<void> {
         );
 
         await start();
+
+        expose(() => router.reload());
     } catch (error) {
         root.innerHTML = '';
 

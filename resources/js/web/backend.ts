@@ -99,6 +99,61 @@ function today(): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+export interface ToolDefinition {
+    name: string;
+    title?: string;
+    description: string;
+    inputSchema: Record<string, unknown>;
+}
+
+export interface ToolAnswer {
+    ok: boolean;
+    /** What the tool found or did, or a message saying why it could not. */
+    result: unknown;
+    /** Whether anything was saved, so the page on screen may be out of date. */
+    changed: boolean;
+}
+
+/** The tools an assistant can use, described the way the server's MCP server describes them. */
+export function describeTools(): { instructions: string; tools: ToolDefinition[] } {
+    const answer = call({ op: 'tools' });
+
+    return {
+        instructions: typeof answer.instructions === 'string' ? answer.instructions : '',
+        tools: (answer.tools ?? []) as ToolDefinition[],
+    };
+}
+
+export async function tool(name: string, args: unknown): Promise<ToolAnswer> {
+    const answer = call({
+        op: 'tool',
+        name,
+        arguments: args ?? {},
+        base: `${window.location.origin}${window.location.pathname}#`,
+        today: today(),
+        now: new Date().toISOString(),
+    });
+
+    if (answer.kind === 'error') {
+        return { ok: false, result: String(answer.message), changed: false };
+    }
+
+    let changed = false;
+
+    for (const changes of (answer.changes ?? []) as Changes[]) {
+        if (hasChanges(changes)) {
+            await write(changes);
+            changed = true;
+        }
+    }
+
+    if (changed) {
+        channel?.postMessage('changed');
+    }
+
+    return { ok: answer.ok === true, result: answer.result, changed };
+}
+
 export async function request(message: Message): Promise<Response> {
     const answer = call({ op: 'request', ...message, today: today(), now: new Date().toISOString() });
 

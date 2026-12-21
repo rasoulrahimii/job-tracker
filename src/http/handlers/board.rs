@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 
 use crate::http::handlers::applications::{Filters, Summary};
-use crate::models::{JobApplication, Status};
+use crate::models::{JobApplication, Status, TimelineEvent};
 
 /// Closed columns only show their most recent applications; the list page has the rest.
 const CLOSED_COLUMN_LIMIT: u64 = 15;
@@ -24,7 +24,7 @@ pub async fn show(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         let total = query.count().await?;
 
         let applications = query
-            .with_count_where(JobApplication::timeline_events, JobApplication::interviews())
+            .with_count_where(JobApplication::timeline_events, TimelineEvent::is_interview())
             .order_by(JobApplication::applied_on.desc())
             .order_by(JobApplication::id.desc())
             .when(!status.is_active(), |query| query.limit(CLOSED_COLUMN_LIMIT))

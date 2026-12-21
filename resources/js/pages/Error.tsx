@@ -18,16 +18,14 @@ const TITLES: Record<number, string> = {
 
 export default function Error({ error }: Props) {
     return (
-        <div className="flex min-h-screen items-center justify-center bg-canvas px-6 text-ink">
-            <main className="max-w-md text-center">
-                <p className="text-sm font-semibold text-accent">{error.status}</p>
-                <h1 className="mt-2 text-2xl font-semibold tracking-tight">
-                    {TITLES[error.status] ?? 'Something went wrong'}
-                </h1>
-                <p className="mt-2 text-sm text-muted">{error.message}</p>
+        <div className="flex min-h-screen items-center bg-canvas px-6 text-ink">
+            <main className="mx-auto w-full max-w-md">
+                <p className="text-sm font-semibold text-muted tabular-nums">Error {error.status}</p>
+                <h1 className="display mt-2 text-[2.5rem]">{TITLES[error.status] ?? 'Something went wrong'}</h1>
+                <p className="mt-3 text-[15px] leading-relaxed text-muted">{error.message}</p>
                 <Link
                     href="/"
-                    className="mt-6 inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-sm font-medium text-white hover:bg-accent-hover"
+                    className="mt-7 inline-flex h-9 items-center rounded-control bg-ink px-3.5 text-sm font-semibold text-canvas hover:bg-ink/85"
                 >
                     Back to applications
                 </Link>

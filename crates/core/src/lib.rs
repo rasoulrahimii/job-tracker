@@ -8,6 +8,7 @@ pub mod export;
 pub mod import;
 pub mod insights;
 pub mod spreadsheet;
+pub mod tools;
 
 pub use day::Day;
 pub use domain::{EventKind, Status, WorkMode};

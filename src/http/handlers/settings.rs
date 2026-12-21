@@ -11,13 +11,7 @@ pub async fn show(auth: Auth<User>) -> laravel::Result<Page> {
     let user = auth.user().await?;
 
     let passkeys = match &user {
-        Some(user) => {
-            Passkey::query()
-                .filter(Passkey::user_id.eq(user.id))
-                .order_by(Passkey::id)
-                .get()
-                .await?
-        }
+        Some(user) => user.passkeys().order_by(Passkey::id).get().await?,
         None => Vec::new(),
     };
 

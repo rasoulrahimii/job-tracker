@@ -112,44 +112,6 @@ export function hostname(value: string): string {
     }
 }
 
-export function initials(name: string): string {
-    const words = name
-        .replace(/\(.*?\)/g, ' ')
-        .split(/[\s\-_.]+/)
-        .filter(Boolean);
-
-    if (words.length === 0) {
-        return '?';
-    }
-
-    if (words.length === 1) {
-        return words[0].slice(0, 2).toUpperCase();
-    }
-
-    return (words[0][0] + words[1][0]).toUpperCase();
-}
-
-const AVATAR_TONES = [
-    'bg-indigo-100 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-300',
-    'bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
-    'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300',
-    'bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300',
-    'bg-rose-100 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300',
-    'bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300',
-    'bg-teal-100 text-teal-700 dark:bg-teal-400/15 dark:text-teal-300',
-    'bg-orange-100 text-orange-800 dark:bg-orange-400/15 dark:text-orange-300',
-];
-
-export function avatarTone(name: string): string {
-    let hash = 0;
-
-    for (const char of name) {
-        hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    }
-
-    return AVATAR_TONES[hash % AVATAR_TONES.length];
-}
-
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
     return `${count} ${count === 1 ? singular : pluralForm}`;
 }

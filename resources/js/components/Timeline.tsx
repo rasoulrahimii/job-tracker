@@ -66,18 +66,18 @@ export default function Timeline({ application, today }: { application: Applicat
     return (
         <section aria-label="Timeline">
             <div className="mb-3 flex items-baseline justify-between gap-3">
-                <h2 className="text-sm font-semibold text-ink">Timeline</h2>
-                <span className="text-xs text-faint">
+                <h2 className="display text-xl text-ink">Timeline</h2>
+                <span className="text-[13px] text-muted">
                     {[
                         interviews > 0 && plural(interviews, 'interview'),
                         assignments > 0 && plural(assignments, 'assignment'),
                     ]
                         .filter(Boolean)
-                        .join(' · ') || 'Interviews, assignments and notes'}
+                        .join(', ') || 'Interviews, assignments and notes'}
                 </span>
             </div>
 
-            <div className="mb-5 flex flex-wrap gap-1.5">
+            <div className="mb-6 flex flex-wrap gap-1.5">
                 {QUICK_KINDS.map((key) => {
                     const kind = eventKindMeta(key);
 
@@ -86,9 +86,9 @@ export default function Timeline({ application, today }: { application: Applicat
                             key={key}
                             type="button"
                             onClick={() => setComposing(key)}
-                            className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1.5 text-[13px] font-medium text-muted ring-1 ring-line transition-colors hover:text-ink hover:ring-line-strong"
+                            className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-ink ring-1 ring-line-strong transition-colors ring-inset hover:bg-subtle"
                         >
-                            <kind.icon className="size-3.5" />
+                            <kind.icon className="size-3.5 text-muted" />
                             {kind.label}
                         </button>
                     );
@@ -96,19 +96,19 @@ export default function Timeline({ application, today }: { application: Applicat
                 <button
                     type="button"
                     onClick={() => setComposing('interview')}
-                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-accent hover:bg-accent-soft"
+                    className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-[13px] font-medium text-muted hover:bg-subtle hover:text-ink"
                 >
                     <Plus className="size-3.5" />
-                    Other
+                    Something else
                 </button>
             </div>
 
             {entries.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line-strong px-4 py-8 text-center text-sm text-muted">
-                    Nothing here yet. Log interviews, assignments and what you discussed as they happen.
+                <p className="border-y border-line py-6 text-sm leading-relaxed text-muted">
+                    Nothing logged yet. Add interviews, assignments and what was said as they happen.
                 </p>
             ) : (
-                <ol className="relative space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[15px] before:w-px before:bg-line">
+                <ol className="border-t border-line">
                     {entries.map((entry) => (
                         <TimelineEntry
                             key={entry.key}
@@ -154,33 +154,35 @@ function TimelineEntry({ entry, today, onEdit }: { entry: Entry; today: string; 
     const upcoming = entry.happened_on !== null && entry.happened_on > today;
 
     return (
-        <li className="group relative flex gap-3">
-            <span
-                className={cx(
-                    'relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-canvas',
-                    kind.tone,
+        <li className="group flex gap-4 border-b border-line py-3.5">
+            <div className="w-16 shrink-0">
+                <div className="text-sm font-semibold text-ink tabular-nums">
+                    <span className={cx(upcoming && 'mark')}>
+                        {entry.happened_on ? formatDate(entry.happened_on, today) : 'No date'}
+                    </span>
+                </div>
+                {entry.happened_on && (
+                    <div className="mt-0.5 text-xs text-faint">{relativeDay(entry.happened_on, today)}</div>
                 )}
-            >
-                <kind.icon className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1 pt-0.5">
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-sm font-medium text-ink">{entry.title ?? kind.label}</span>
-                    {entry.title && entry.kind !== 'status_change' && (
-                        <span className="text-xs text-faint">{kind.label}</span>
-                    )}
-                    {upcoming && (
-                        <span className="rounded-full bg-violet-100 px-1.5 py-px text-[11px] font-medium text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
-                            Upcoming
-                        </span>
-                    )}
+            </div>
+            <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                        <div className="text-sm font-semibold text-ink">{entry.title ?? kind.label}</div>
+                        {entry.title && entry.kind !== 'status_change' && (
+                            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
+                                <kind.icon className="size-3.5" />
+                                {kind.label}
+                            </div>
+                        )}
+                    </div>
                     {onEdit && (
-                        <span className="ml-auto flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                        <span className="-my-1 flex gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                             <button
                                 type="button"
                                 aria-label="Edit entry"
                                 onClick={onEdit}
-                                className="rounded-md p-1 text-faint hover:bg-subtle hover:text-ink"
+                                className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-ink"
                             >
                                 <Pencil className="size-3.5" />
                             </button>
@@ -199,26 +201,21 @@ function TimelineEntry({ entry, today, onEdit }: { entry: Entry; today: string; 
                                         }
                                     });
                                 }}
-                                className="rounded-md p-1 text-faint hover:bg-subtle hover:text-rose-600"
+                                className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-rose-600"
                             >
                                 <Trash2 className="size-3.5" />
                             </button>
                         </span>
                     )}
                 </div>
-                <div className="text-xs text-faint">
-                    {entry.happened_on
-                        ? `${formatDate(entry.happened_on, today)} · ${relativeDay(entry.happened_on, today)}`
-                        : 'No date'}
-                </div>
                 {entry.body && (
-                    <div className="mt-2 rounded-xl bg-surface px-3.5 py-2.5 text-sm text-ink ring-1 ring-line">
+                    <div className="mt-2 text-sm text-ink">
                         <p className={cx('prose-plain', long && !expanded && 'line-clamp-6')}>{entry.body}</p>
                         {long && (
                             <button
                                 type="button"
                                 onClick={() => setExpanded((value) => !value)}
-                                className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-accent"
+                                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-accent"
                             >
                                 {expanded ? 'Show less' : 'Show all'}
                                 <ChevronDown

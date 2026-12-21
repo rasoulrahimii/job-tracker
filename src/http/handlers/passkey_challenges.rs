@@ -26,10 +26,7 @@ pub async fn store(auth: Auth<User>, session: Session) -> laravel::Result<Json<V
         ));
     };
 
-    let credentials = Passkey::query()
-        .filter(Passkey::user_id.eq(user.id))
-        .pluck(Passkey::credential_id)
-        .await?;
+    let credentials = user.passkeys().pluck(Passkey::credential_id).await?;
 
     session.put(REGISTRATION, &challenge);
 

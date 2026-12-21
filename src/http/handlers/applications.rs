@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
-use laravel::db::Builder;
+use laravel::db::{self, Builder, col};
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::actions;
-use crate::models::{Category, EventKind, JobApplication, Status, TimelineEvent, WorkMode};
+use crate::models::{Category, JobApplication, Status, TimelineEvent, WorkMode};
 
 const PER_PAGE: u64 = 50;
 
@@ -23,8 +23,7 @@ pub struct Filters {
     pub status: Option<String>,
     pub work_mode: Option<WorkMode>,
     pub starred: Option<bool>,
-    #[validate(one_of(["newest", "oldest", "company", "updated"]))]
-    pub sort: Option<String>,
+    pub sort: Option<Sort>,
 }
 
 impl Filters {
@@ -48,15 +47,24 @@ impl Filters {
     }
 
     fn sorted(&self, query: Builder<JobApplication>) -> Builder<JobApplication> {
-        let query = match self.sort.as_deref() {
-            Some("oldest") => query.order_by(JobApplication::applied_on.asc()),
-            Some("company") => query.order_by(JobApplication::company_name.asc()),
-            Some("updated") => query.order_by(JobApplication::updated_at.desc()),
-            _ => query.order_by(JobApplication::applied_on.desc()),
+        let query = match self.sort.unwrap_or(Sort::Newest) {
+            Sort::Newest => query.order_by(JobApplication::applied_on.desc()),
+            Sort::Oldest => query.order_by(JobApplication::applied_on.asc()),
+            Sort::Company => query.order_by(JobApplication::company_name.asc()),
+            Sort::Updated => query.order_by(JobApplication::updated_at.desc()),
         };
 
         query.order_by(JobApplication::id.desc())
     }
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum Sort {
+    Newest,
+    Oldest,
+    Company,
+    Updated,
 }
 
 /// The columns a list or board needs, without the long texts.
@@ -94,6 +102,51 @@ impl From<JobApplication> for Summary {
             applied_on: application.applied_on,
             follow_up_on: application.follow_up_on,
         }
+    }
+}
+
+/// A timeline entry shown outside its application, so it names the company it belongs to.
+#[derive(Serialize)]
+pub struct Activity {
+    pub id: i64,
+    pub kind: &'static str,
+    pub title: Option<String>,
+    pub happened_on: Option<Date>,
+    pub application_id: i64,
+    pub company_name: String,
+}
+
+impl From<TimelineEvent> for Activity {
+    fn from(event: TimelineEvent) -> Self {
+        Self {
+            company_name: event.job_application.company_name.clone(),
+            id: event.id,
+            kind: event.kind.key(),
+            title: event.title,
+            happened_on: event.happened_on,
+            application_id: event.job_application_id,
+        }
+    }
+}
+
+/// Enough of an application for the new-application form to say "you have applied here before".
+#[derive(Serialize, db::FromRow)]
+pub struct Known {
+    pub id: i64,
+    pub company_name: String,
+    pub position: String,
+    pub status: Status,
+    pub applied_on: Option<Date>,
+}
+
+impl Known {
+    async fn all() -> laravel::Result<Vec<Self>> {
+        db::table("job_applications")
+            .select(["id", "company_name", "position", "status", "applied_on"])
+            .order_by(col("applied_on").desc())
+            .order_by(col("id").desc())
+            .get()
+            .await
     }
 }
 
@@ -149,7 +202,7 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
                 .statuses()
                 .map(|statuses| JobApplication::status.is_in(statuses)),
         )
-        .with_count_where(JobApplication::timeline_events, JobApplication::interviews());
+        .with_count_where(JobApplication::timeline_events, TimelineEvent::is_interview());
 
     let applications = filters
         .sorted(query)
@@ -162,8 +215,9 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
 
     let follow_ups: Vec<Summary> = JobApplication::query()
         .filter(JobApplication::is_active() & JobApplication::follow_up_on.le(today))
-        .with_count_where(JobApplication::timeline_events, JobApplication::interviews())
+        .with_count_where(JobApplication::timeline_events, TimelineEvent::is_interview())
         .order_by(JobApplication::follow_up_on.asc())
+        .order_by(JobApplication::id)
         .limit(6)
         .get()
         .await?
@@ -171,23 +225,17 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         .map(Summary::from)
         .collect();
 
-    let upcoming = TimelineEvent::query()
-        .filter(TimelineEvent::happened_on.ge(today) & TimelineEvent::kind.is_in(EventKind::SCHEDULABLE))
+    let upcoming: Vec<Activity> = TimelineEvent::query()
+        .filter(TimelineEvent::is_schedulable() & TimelineEvent::happened_on.ge(today))
         .with(TimelineEvent::job_application)
         .order_by(TimelineEvent::happened_on.asc())
+        .order_by(TimelineEvent::id)
         .limit(6)
         .get()
         .await?
         .into_iter()
-        .map(|event| Upcoming {
-            id: event.id,
-            kind: event.kind.key(),
-            title: event.title.clone(),
-            happened_on: event.happened_on,
-            application_id: event.job_application_id,
-            company_name: event.job_application.company_name.clone(),
-        })
-        .collect::<Vec<_>>();
+        .map(Activity::from)
+        .collect();
 
     head::merge(Head::new().title("Applications"));
 
@@ -195,16 +243,6 @@ pub async fn index(Query(filters): Query<Filters>) -> laravel::Result<Page> {
         "Applications/Index",
         props! { applications, filters, counts, follow_ups, upcoming },
     ))
-}
-
-#[derive(Serialize)]
-struct Upcoming {
-    id: i64,
-    kind: &'static str,
-    title: Option<String>,
-    happened_on: Option<Date>,
-    application_id: i64,
-    company_name: String,
 }
 
 #[laravel::query]
@@ -215,6 +253,7 @@ pub struct CreateDefaults {
 
 pub async fn create(Query(query): Query<CreateDefaults>) -> laravel::Result<Page> {
     let categories = Category::ordered().await?;
+    let known = Known::all().await?;
     let defaults = serde_json::json!({
         "category_id": query.category,
         "status": query.status.unwrap_or(Status::Applied),
@@ -223,7 +262,10 @@ pub async fn create(Query(query): Query<CreateDefaults>) -> laravel::Result<Page
 
     head::merge(Head::new().title("New application"));
 
-    Ok(inertia::render("Applications/Create", props! { categories, defaults }))
+    Ok(inertia::render(
+        "Applications/Create",
+        props! { categories, defaults, known },
+    ))
 }
 
 pub async fn store(Valid(input): Valid<SaveApplication>) -> laravel::Result<Redirect> {

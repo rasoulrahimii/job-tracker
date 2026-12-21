@@ -2,7 +2,11 @@
 
 A tracker for job applications. It replaces the spreadsheet most job searches start in: every application, its status, the interviews and assignments along the way, and what was said, in one searchable place.
 
-**[Open it in your browser →](https://rasoulrahimii.github.io/job-tracker/)** There is nothing to install and no account. Everything you enter is stored in your own browser and never leaves your device.
+**[Open it in your browser](https://rasoulrahimii.github.io/job-tracker/).** There is nothing to install and no account. Everything you enter is stored in your own browser and never leaves your device.
+
+![The applications list: every stage of the search as a line with stops, and each application's place on it](.github/screenshots/applications.jpg)
+
+![One application: its stage, details, notes and timeline](.github/screenshots/application.jpg)
 
 You can also [run it yourself](#running-it-yourself) as a small server with a SQLite file, which adds sign-in and keeps the data outside the browser.
 
@@ -11,16 +15,18 @@ The rules of the tracker are written in Rust once and used both ways: compiled n
 ## What it does
 
 - **Applications** with the fields a job search needs: company, position, status, category, applied date, location, work mode, salary, visa sponsorship, job posting link, company website, where you found it, notes, cover letter, and a copy of the job posting.
-- **Search** across everything, including notes, cover letters, job posting text and timeline entries. Press `/` to start typing.
-- **Statuses** from Saved to Offer, plus Accepted, Rejected, Withdrawn and No response. Change one from the list, the board or the application page.
+- **Search** across everything, including notes, cover letters, job posting text and timeline entries. Press `/` to start typing, `⌘K` (or `Ctrl K`) to jump anywhere, and `N` for a new application.
+- **Stages** from Saved to Accepted, drawn as a line with stops, plus Rejected, Withdrawn and No response. Click a stop to see who is waiting there; change an application's stage from the list, the board or its own page.
+- **Save a job from its posting**: a bookmark that reads the job page you are on and opens a new application with the company, position, location, salary and posting text filled in. Set it up under Settings.
+- **"You have applied here before"**: typing a company you already track shows the earlier applications and how they ended.
 - **Timeline** per application: recruiter contact, HR calls, technical interviews, assignments, offers, rejections and notes, each with a date and free text. Adding an interview moves the application to Interviewing; adding a rejection closes it.
 - **Categories** you define, for separate job searches or markets.
 - **Board** view with drag and drop between statuses.
 - **Insights**: response rate, funnel, applications per month, and how each category is doing.
 - **Reminders** for follow-up dates and upcoming interviews.
 - **Import** from a spreadsheet (CSV) with column mapping, and **export** everything back to CSV.
-- **Backup and restore** of everything as one file.
-- **AI assistant access** when you run the server: an MCP server lets Claude and other assistants search and update the tracker.
+- **Backup and restore** of everything as one file. The browser version reminds you when the last backup is getting old.
+- **AI assistant access**: Claude and other assistants can search and update the tracker, through an MCP server when you run the server and from the page itself in the browser version.
 - **Optional sign-in** when you run the server: a password, and fingerprint or passkey sign-in on top (Touch ID, Face ID, Windows Hello, security keys).
 - Light and dark themes.
 
@@ -37,6 +43,26 @@ What to know about browser storage:
 ## Running it yourself
 
 Run the server version when you want the data in a file you control, sign-in, or one tracker reachable from several devices.
+
+### From a release
+
+Each [release](https://github.com/rasoulrahimii/job-tracker/releases) has an archive for Linux (x86-64) and macOS (Apple silicon) with the tracker already built. Unpack it and, in that folder:
+
+```bash
+./job-tracker key:generate
+```
+
+```bash
+./job-tracker migrate
+```
+
+```bash
+./job-tracker
+```
+
+Then open <http://localhost:8000>. Neither Rust nor Node is needed. The archives are not signed, so macOS may refuse to open the program the first time; building from source avoids that.
+
+### From source
 
 Requirements:
 
@@ -99,13 +125,15 @@ cargo run -- sign-in:disable
 
 The tracker has a single owner account. It is not a multi-user application.
 
-## Using it from an AI assistant (MCP)
+## Using it from an AI assistant
 
-The server version includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so an assistant such as Claude can work with your tracker: "log the application I just sent to Acme", "what did we discuss in the Globex interview?", "which applications should I follow up on?".
+An assistant such as Claude can work with your tracker: "log the application I just sent to Acme", "what did we discuss in the Globex interview?", "which applications should I follow up on?".
 
-The assistant can search applications, read one in full, add and update applications, add timeline events (interviews, assignments, offers, rejections, notes), list categories and read the insights. It cannot delete anything.
+It gets seven tools: search applications, read one in full, add and update applications, add timeline events (interviews, assignments, offers, rejections, notes), list categories and read the insights. It cannot delete anything. The tools are the same in both versions; how the assistant reaches them differs.
 
-The assistant starts the server itself, as a local process:
+### With the server (MCP)
+
+The server version includes a [Model Context Protocol](https://modelcontextprotocol.io) server. The assistant starts it itself, as a local process:
 
 ```bash
 cargo build --release
@@ -138,14 +166,33 @@ Things to know:
 - It works whether or not the web server is running; both read the same SQLite file.
 - It reads the database file directly, so sign-in does not apply to it. Anyone who can run commands as you on this machine can already read that file.
 - Links it gives to applications use `APP_URL`.
-- The browser version has no MCP server: a browser tab cannot accept connections from an assistant.
+
+### With the browser version
+
+A browser tab cannot accept connections, so there is no MCP server to register. Instead the page offers the same tools to an assistant that is working in that browser, such as Claude in Chrome:
+
+- **From the page's JavaScript.** `await window.jobTracker.call('search_applications', { query: 'acme' })` answers `{ ok: true, result }` or `{ ok: false, error }`. `window.jobTracker.tools` lists every tool with its arguments, and the page on screen refreshes when a tool changes something.
+- **Through WebMCP**, where the browser has it. The page registers the tools with the browser's model context, so a built-in assistant finds them without being told. Browsers are still experimenting with this API and it may change; it has not been tested against a shipping browser.
+
+The assistant has to use the same browser profile you keep the tracker in, because that is where the data is. Nothing leaves the tab either way.
 
 ### Skills for Claude
 
 The `skills/` folder has two [skills](https://code.claude.com/docs/en/skills) that put the MCP server to work during a job search:
 
-- **`apply-job`**: give it a link to an application form. It researches the company, drafts answers in your voice from your profile and your past applications in the tracker, and fills the form in your browser. It never submits, uploads files or ticks consent boxes; those stay with you.
+- **`apply-job`**: give it a link to an application form. It researches the company, drafts answers in your voice from your profile and your past applications in the tracker, and fills the form in your browser. By default it never submits, uploads files or ticks consent boxes; those stay with you.
 - **`log-application`**: run it after reviewing the form. It reads your final answers from the open tab and records the application in the tracker: details, questions and answers, cover letter and a copy of the posting.
+
+`apply-job` has three opt-in modes, which only you can switch on by typing them when you start it:
+
+| You type | What happens |
+| --- | --- |
+| `/apply-job <link>` | Fills the form and leaves it open for you to review and submit. |
+| `/apply-job <link> --log` | Fills the form and records the application in the tracker. Does not submit. |
+| `/apply-job <link> --force` | Fills the form, attaches the CV your profile names, ticks the acknowledgements the form requires, and submits. |
+| `/apply-job <link> --force --log` | Records the application first (a submitted form can no longer be read), submits, then marks it as applied. |
+
+With `--force` the assistant sends an application in your name without you reading it first. It still stops, leaving the form filled, when something is not covered by your profile, and it never signs in, creates accounts, solves a CAPTCHA, or enters payment or ID details. Your assistant's own rules may also have it ask you once before it submits.
 
 To install them for Claude Code:
 
@@ -159,7 +206,7 @@ cp ~/.claude/skills/apply-job/profile.example.md ~/.claude/skills/apply-job/prof
 
 Then fill in `profile.md` with your own contact details, standard answers, writing style and work history. The skill refuses to fill a form from the example profile, because the person in it is made up. Your `profile.md` holds personal details: keep it out of anything you publish. In this repository git ignores it.
 
-Both skills need the tracker's MCP server registered (above). `apply-job` also needs a browser tool that can read and fill pages, such as Claude in Chrome. To use them on claude.ai instead, zip each skill folder and upload it as a custom skill.
+Both skills reach the tracker through its MCP server (above) or, for the browser version, through the tracker's page: put the address you open it at in your profile. `apply-job` also needs a browser tool that can read and fill pages, such as Claude in Chrome. To use them on claude.ai instead, zip each skill folder and upload it as a custom skill.
 
 ## Your data
 
@@ -180,7 +227,7 @@ npm run dev:web      # the browser version, with hot reload
 rustup target add wasm32-unknown-unknown
 ```
 
-`npm run build:web` writes the static site to `dist/`. Pushing to `main` builds and publishes it with GitHub Pages (`.github/workflows/pages.yml`); in a fork, set Pages to use GitHub Actions as its source.
+`npm run build:web` writes the static site to `dist/`. Pushing to `main` builds and publishes it with GitHub Pages (`.github/workflows/pages.yml`); in a fork, set Pages to use GitHub Actions as its source. Pushing a tag such as `v0.2.0` builds the downloadable archives and attaches them to a release (`.github/workflows/release.yml`).
 
 ```bash
 cargo test --workspace                      # unit and feature tests
@@ -194,11 +241,12 @@ Where things are:
 
 | Path | What |
 | --- | --- |
-| `crates/core/` | The rules, with no framework or database: statuses, timeline rules, spreadsheet parsing, import, insights, CSV export. Used by both builds. |
-| `crates/web/` | The browser's backend: an in-memory store and request handlers, compiled to WebAssembly. |
+| `crates/core/` | The rules, with no framework or database: statuses, timeline rules, spreadsheet parsing, import, insights, CSV export, and the definitions of the assistant's tools. Used by both builds. |
+| `crates/web/` | The browser's backend: an in-memory store, request handlers and the assistant's tools, compiled to WebAssembly. |
 | `src/` | The server: models, handlers (`src/routes/web.rs` lists the routes), sign-in and passkeys, console commands, and the MCP server (`src/mcp/`). |
 | `resources/js/pages/` | The pages (React), shared by both builds. |
-| `resources/js/web/` | What replaces the server in the browser: the WebAssembly loader, IndexedDB storage, and a stand-in for Inertia. |
+| `resources/js/web/` | What replaces the server in the browser: the WebAssembly loader, IndexedDB storage, a stand-in for Inertia, and what offers the tools to an assistant. |
+| `resources/css/app.css` | The look: colours, the two typefaces, and the highlighter stroke used for whatever needs attention. |
 | `database/migrations/` | The server's schema. |
 | `skills/` | Skills for people using the tracker with Claude: `apply-job` and `log-application`. |
 | `tests/`, `crates/*/tests/` | Feature tests. |

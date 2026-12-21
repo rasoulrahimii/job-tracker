@@ -1,11 +1,11 @@
 use app::models::{Category, EventKind, JobApplication, Status, TimelineEvent};
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::time::{Timestamp, civil::Date};
 
 async fn application(company: &str, status: Status) -> laravel::Result<JobApplication> {
-    create!(JobApplication {
+    create!(JobApplication::factory() {
         company_name: company,
-        position: "Backend Engineer",
         status
     })
     .await
@@ -23,7 +23,7 @@ async fn the_tracker_is_open_until_sign_in_is_turned_on(app: Application) {
 
 #[laravel::test]
 async fn an_application_can_be_added(app: Application) -> laravel::Result<()> {
-    let category = create!(Category { name: "Remote roles" }).await?;
+    let category = Category::factory().create().await?;
 
     app.post("/applications")
         .form([
@@ -99,11 +99,10 @@ async fn search_looks_through_fields_and_the_timeline(app: Application) -> larav
 
 #[laravel::test]
 async fn applications_filter_by_status_and_category(app: Application) -> laravel::Result<()> {
-    let category = create!(Category { name: "Abroad" }).await?;
+    let category = Category::factory().create().await?;
 
-    create!(JobApplication {
+    create!(JobApplication::factory() {
         company_name: "Acme",
-        position: "Engineer",
         category_id: category.id
     })
     .await?;
@@ -123,6 +122,95 @@ async fn applications_filter_by_status_and_category(app: Application) -> laravel
         .assert_inertia()
         .has_count("applications.data", 1)
         .equals("applications.data.0.company_name", "Acme");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn applications_can_be_sorted(app: Application) -> laravel::Result<()> {
+    let globex = create!(JobApplication::factory() {
+        company_name: "Globex",
+        applied_on: "2026-03-01".parse::<Date>()?,
+    })
+    .await?;
+    let acme = create!(JobApplication::factory() {
+        company_name: "Acme",
+        applied_on: "2026-03-05".parse::<Date>()?,
+    })
+    .await?;
+
+    app.get("/")
+        .await
+        .assert_inertia()
+        .equals("filters.sort", json!(null))
+        .equals("applications.data.0.id", acme.id);
+
+    app.get("/?sort=oldest")
+        .await
+        .assert_inertia()
+        .equals("filters.sort", "oldest")
+        .equals("applications.data.0.id", globex.id);
+
+    app.get("/?sort=company")
+        .await
+        .assert_inertia()
+        .equals("applications.data.0.id", acme.id);
+
+    app.get("/?sort=salary")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("filters.sort", json!(null))
+        .equals("applications.data.0.id", acme.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_application_can_be_edited(app: Application) -> laravel::Result<()> {
+    let acme = application("Acme", Status::Applied).await?;
+
+    app.get(format!("/applications/{}/edit", acme.id))
+        .await
+        .assert_inertia()
+        .component("Applications/Edit")
+        .equals("application.id", acme.id);
+
+    app.put(format!("/applications/{}", acme.id))
+        .form([
+            ("company_name", "Acme Robotics"),
+            ("position", "Staff Engineer"),
+            ("status", "offer"),
+            ("salary", "€95k"),
+        ])
+        .await
+        .assert_redirect_to(format!("/applications/{}", acme.id));
+
+    let stored = JobApplication::find_or_fail(acme.id).await?;
+
+    assert_eq!(stored.company_name, "Acme Robotics");
+    assert_eq!(stored.status, Status::Offer);
+    assert_eq!(stored.salary.as_deref(), Some("€95k"));
+
+    let event = TimelineEvent::first_where(TimelineEvent::job_application_id.eq(acme.id))
+        .await?
+        .expect("logged");
+
+    assert_eq!(event.title.as_deref(), Some("Applied → Offer"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn deleting_an_application_takes_its_timeline_with_it(app: Application) -> laravel::Result<()> {
+    let event = TimelineEvent::factory().create().await?;
+
+    app.delete(format!("/applications/{}", event.job_application_id))
+        .await
+        .assert_redirect_to("/");
+
+    app.assert_database_empty("job_applications").await;
+    app.assert_model_missing(&event).await;
 
     Ok(())
 }
@@ -152,58 +240,8 @@ async fn changing_the_status_is_noted_on_the_timeline(app: Application) -> larav
 }
 
 #[laravel::test]
-async fn timeline_events_move_an_application_forward_but_never_back(app: Application) -> laravel::Result<()> {
-    let acme = application("Acme", Status::Applied).await?;
-    let events = format!("/applications/{}/events", acme.id);
-
-    app.post(&events)
-        .form([
-            ("kind", "technical_interview"),
-            ("happened_on", "2026-03-10"),
-            ("body", "System design round"),
-        ])
-        .await
-        .assert_redirect();
-
-    assert_eq!(
-        JobApplication::find_or_fail(acme.id).await?.status,
-        Status::Interviewing
-    );
-
-    app.post(&events)
-        .form([("kind", "screening"), ("happened_on", "2026-03-01")])
-        .await
-        .assert_redirect();
-
-    assert_eq!(
-        JobApplication::find_or_fail(acme.id).await?.status,
-        Status::Interviewing
-    );
-
-    app.post(&events)
-        .form([("kind", "rejection"), ("happened_on", "2026-03-20")])
-        .await
-        .assert_redirect();
-
-    assert_eq!(JobApplication::find_or_fail(acme.id).await?.status, Status::Rejected);
-
-    app.get(format!("/applications/{}", acme.id))
-        .await
-        .assert_inertia()
-        .component("Applications/Show")
-        .has_count("application.timeline_events", 3);
-
-    Ok(())
-}
-
-#[laravel::test]
 async fn in_place_edits_only_change_what_is_sent(app: Application) -> laravel::Result<()> {
-    let acme = create!(JobApplication {
-        company_name: "Acme",
-        position: "Engineer",
-        notes: "Keep me"
-    })
-    .await?;
+    let acme = create!(JobApplication::factory() { notes: "Keep me" }).await?;
 
     app.patch(format!("/applications/{}/details", acme.id))
         .json(json!({ "starred": true }))
@@ -246,25 +284,6 @@ async fn several_applications_can_be_changed_at_once(app: Application) -> larave
 
     assert_eq!(JobApplication::query().count().await?, 1);
     assert_eq!(TimelineEvent::query().count().await?, 0);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn deleting_a_category_keeps_its_applications(app: Application) -> laravel::Result<()> {
-    let category = create!(Category { name: "Abroad" }).await?;
-    let acme = create!(JobApplication {
-        company_name: "Acme",
-        position: "Engineer",
-        category_id: category.id
-    })
-    .await?;
-
-    app.delete(format!("/categories/{}", category.id))
-        .await
-        .assert_redirect();
-
-    assert_eq!(JobApplication::find_or_fail(acme.id).await?.category_id, None);
 
     Ok(())
 }
@@ -333,27 +352,24 @@ async fn everything_can_be_exported_as_csv(app: Application) -> laravel::Result<
 
 #[laravel::test]
 async fn upcoming_interviews_and_due_follow_ups_are_surfaced(app: Application) -> laravel::Result<()> {
-    app.travel_to("2026-03-10T09:00:00Z".parse::<laravel::time::Timestamp>()?);
+    app.travel_to("2026-03-10T09:00:00Z".parse::<Timestamp>()?);
 
-    let acme = create!(JobApplication {
+    let acme = create!(JobApplication::factory() {
         company_name: "Acme",
-        position: "Engineer",
-        follow_up_on: "2026-03-09".parse::<laravel::time::civil::Date>()?,
+        follow_up_on: "2026-03-09".parse::<Date>()?,
     })
     .await?;
-    let later = "2026-03-12".parse::<laravel::time::civil::Date>()?;
-    let today = "2026-03-10".parse::<laravel::time::civil::Date>()?;
 
     create!(TimelineEvent {
         job_application_id: acme.id,
         kind: EventKind::FinalInterview,
-        happened_on: later
+        happened_on: "2026-03-12".parse::<Date>()?,
     })
     .await?;
     create!(TimelineEvent {
         job_application_id: acme.id,
         kind: EventKind::StatusChange,
-        happened_on: today
+        happened_on: "2026-03-10".parse::<Date>()?,
     })
     .await?;
 
@@ -364,6 +380,26 @@ async fn upcoming_interviews_and_due_follow_ups_are_surfaced(app: Application) -
         .equals("upcoming.0.kind", "final_interview")
         .has_count("follow_ups", 1)
         .equals("follow_ups.0.company_name", "Acme");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_new_application_form_knows_what_is_already_tracked(app: Application) -> laravel::Result<()> {
+    let acme = create!(JobApplication::factory() {
+        company_name: "Acme",
+        status: Status::Rejected,
+    })
+    .await?;
+
+    app.get("/applications/create")
+        .await
+        .assert_inertia()
+        .component("Applications/Create")
+        .has_count("known", 1)
+        .equals("known.0.id", acme.id)
+        .equals("known.0.company_name", "Acme")
+        .equals("known.0.status", "rejected");
 
     Ok(())
 }

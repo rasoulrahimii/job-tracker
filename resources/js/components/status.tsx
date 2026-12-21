@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Check, ChevronDown } from 'lucide-react';
 
+import { StageTrack } from '@/components/track';
 import { MenuItem, Popover } from '@/components/ui';
 import { cx } from '@/lib/format';
 import { STATUSES, statusMeta } from '@/lib/statuses';
@@ -9,14 +10,8 @@ export function StatusBadge({ status, className }: { status: string; className?:
     const meta = statusMeta(status);
 
     return (
-        <span
-            className={cx(
-                'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset',
-                meta.badge,
-                className,
-            )}
-        >
-            <span className={cx('size-1.5 rounded-full', meta.dot)} />
+        <span className={cx('inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap', className)}>
+            <span className={cx('size-2 rounded-full', meta.dot)} />
             {meta.label}
         </span>
     );
@@ -27,9 +22,11 @@ interface StatusMenuProps {
     onChange: (status: string) => void;
     align?: 'left' | 'right';
     size?: 'sm' | 'lg';
+    /** Draw the seven-tick track above the label. */
+    track?: boolean;
 }
 
-export function StatusMenu({ value, onChange, align = 'left', size = 'sm' }: StatusMenuProps) {
+export function StatusMenu({ value, onChange, align = 'left', size = 'sm', track = false }: StatusMenuProps) {
     const current = statusMeta(value);
 
     return (
@@ -47,14 +44,30 @@ export function StatusMenu({ value, onChange, align = 'left', size = 'sm' }: Sta
                         toggle();
                     }}
                     className={cx(
-                        'inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap ring-1 transition-shadow ring-inset hover:shadow-sm',
-                        size === 'lg' ? 'px-3 py-1.5 text-sm' : 'px-2 py-0.5 text-xs',
-                        current.badge,
+                        'group/status -mx-2 inline-flex flex-col items-start gap-1 rounded-control px-2 text-left transition-colors hover:bg-subtle',
+                        size === 'lg' ? 'py-1.5' : 'py-1',
+                        open && 'bg-subtle',
                     )}
                 >
-                    <span className={cx('rounded-full', size === 'lg' ? 'size-2' : 'size-1.5', current.dot)} />
-                    {current.label}
-                    <ChevronDown className={cx('opacity-60', size === 'lg' ? 'size-4' : 'size-3')} />
+                    {track && <StageTrack status={value} />}
+                    <span
+                        className={cx(
+                            'inline-flex items-center gap-1.5 font-semibold whitespace-nowrap text-ink',
+                            size === 'lg' ? 'text-[15px]' : 'text-[13px]',
+                        )}
+                    >
+                        {!track && (
+                            <span className={cx('rounded-full', size === 'lg' ? 'size-2.5' : 'size-2', current.dot)} />
+                        )}
+                        {current.label}
+                        <ChevronDown
+                            className={cx(
+                                'text-faint transition-opacity group-hover/status:opacity-100',
+                                size === 'lg' ? 'size-4' : 'size-3.5 opacity-0',
+                                open && 'opacity-100',
+                            )}
+                        />
+                    </span>
                 </button>
             )}
         >
@@ -82,7 +95,7 @@ export function StatusMenu({ value, onChange, align = 'left', size = 'sm' }: Sta
                                     <span className="block leading-tight">{status.label}</span>
                                     <span className="block text-xs font-normal text-faint">{status.hint}</span>
                                 </span>
-                                {status.key === value && <Check className="size-4 text-accent" />}
+                                {status.key === value && <Check className="size-4 text-ink" />}
                             </MenuItem>
                         </div>
                     ))}

@@ -1,4 +1,5 @@
-use laravel::model::{BelongsTo, model};
+use laravel::db::Condition;
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::{Timestamp, civil::Date};
 
 use crate::models::{EventKind, JobApplication};
@@ -18,4 +19,27 @@ pub struct TimelineEvent {
 
     #[belongs_to]
     pub job_application: BelongsTo<JobApplication>,
+}
+
+impl TimelineEvent {
+    pub fn is_interview() -> Condition {
+        TimelineEvent::kind.is_in(EventKind::INTERVIEWS)
+    }
+
+    pub fn is_schedulable() -> Condition {
+        TimelineEvent::kind.is_in(EventKind::SCHEDULABLE)
+    }
+}
+
+#[factory(TimelineEvent)]
+pub struct TimelineEventFactory;
+
+impl TimelineEventFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<TimelineEvent> {
+        create!(TimelineEvent {
+            job_application: JobApplication::factory(),
+            title: fake.sentence(),
+            happened_on: laravel::time::today(),
+        })
+    }
 }

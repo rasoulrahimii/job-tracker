@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::prelude::*;
 use laravel::time::{Timestamp, civil::Date};
 
-use crate::models::{Category, EventKind, Status, TimelineEvent, WorkMode};
+use crate::models::{Category, Status, TimelineEvent, WorkMode};
 
 #[model]
 pub struct JobApplication {
@@ -63,10 +63,6 @@ impl JobApplication {
 
     pub fn is_closed() -> Condition {
         JobApplication::status.is_in(Status::CLOSED)
-    }
-
-    pub fn interviews() -> Condition {
-        TimelineEvent::kind.is_in(EventKind::INTERVIEWS)
     }
 }
 

@@ -1,7 +1,9 @@
-use laravel::model::{BelongsTo, model};
+use laravel::auth::{Access, policy};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
 use crate::models::User;
+use crate::support::webauthn::ES256;
 
 /// A WebAuthn credential (Touch ID, Face ID, Windows Hello, a security key) that can sign the owner in.
 #[model]
@@ -23,4 +25,32 @@ pub struct Passkey {
 
     #[belongs_to]
     pub user: BelongsTo<User>,
+}
+
+pub struct PasskeyPolicy;
+
+#[policy]
+impl PasskeyPolicy {
+    pub fn delete(user: &User, passkey: &Passkey) -> Access {
+        if user.id == passkey.user_id {
+            Access::allow()
+        } else {
+            Access::deny_as_not_found()
+        }
+    }
+}
+
+#[factory(Passkey)]
+pub struct PasskeyFactory;
+
+impl PasskeyFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<Passkey> {
+        create!(Passkey {
+            user: User::factory(),
+            name: "Passkey",
+            credential_id: fake.unique().alphanumeric(32),
+            public_key: fake.alphanumeric(64),
+            algorithm: ES256,
+        })
+    }
 }

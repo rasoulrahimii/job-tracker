@@ -600,3 +600,170 @@ fn the_page_talks_to_the_backend_in_json() {
 
     assert_eq!(broken["kind"], "error");
 }
+
+#[test]
+fn the_new_application_form_knows_what_is_already_tracked() {
+    let mut browser = Browser::new();
+    let acme = browser.add("Acme", "rejected");
+
+    let page = browser.get("/applications/create?company_name=Acme");
+
+    assert_eq!(page.component, "Applications/Create");
+    assert_eq!(page.props["known"][0]["id"], acme);
+    assert_eq!(page.props["known"][0]["company_name"], "Acme");
+    assert_eq!(page.props["known"][0]["status"], "rejected");
+}
+
+/// Call one of the assistant's tools, as the page does when an assistant asks.
+fn tool(browser: &mut Browser, name: &str, arguments: Value) -> (bool, Value, Value) {
+    let call = serde_json::from_value(json!({
+        "name": name,
+        "arguments": arguments,
+        "base": "https://tracker.example/#",
+        "today": browser.today,
+        "now": "2026-03-10T09:00:00Z",
+    }))
+    .expect("call");
+    let answer = json!(browser.app.tool(&call));
+
+    (
+        answer["ok"] == json!(true),
+        answer["result"].clone(),
+        answer["changes"].clone(),
+    )
+}
+
+#[test]
+fn an_assistant_can_add_find_and_update_applications() {
+    let mut browser = Browser::new();
+
+    let (ok, added, changes) = tool(
+        &mut browser,
+        "add_application",
+        json!({ "company_name": "Acme", "position": "Engineer", "category": "Remote roles", "notes": "Hello", "starred": true }),
+    );
+
+    assert!(ok, "{added}");
+    assert_eq!(added["status"], "applied");
+    assert_eq!(added["applied_on"], "2026-03-10");
+    assert_eq!(added["category"], "Remote roles");
+    assert_eq!(added["starred"], true);
+    assert_eq!(
+        added["url"],
+        format!("https://tracker.example/#/applications/{}", added["id"]),
+    );
+    assert!(
+        changes
+            .as_array()
+            .expect("changes")
+            .iter()
+            .any(|change| change["put"]["applications"][0]["company_name"] == "Acme"),
+        "the page is told what to save",
+    );
+
+    let (_, found, _) = tool(
+        &mut browser,
+        "search_applications",
+        json!({ "query": "acme", "category": "remote roles", "status": "active" }),
+    );
+
+    assert_eq!(found["total"], 1);
+    assert_eq!(found["applications"][0]["id"], added["id"]);
+    assert_eq!(found["applications"][0]["category"], "Remote roles");
+
+    let (_, updated, _) = tool(
+        &mut browser,
+        "update_application",
+        json!({ "id": added["id"], "salary": "80k", "notes": "", "starred": false }),
+    );
+
+    assert_eq!(updated["company_name"], "Acme");
+    assert_eq!(updated["salary"], "80k");
+    assert_eq!(updated["notes"], Value::Null);
+    assert_eq!(updated["category"], "Remote roles");
+    assert_eq!(updated["starred"], false);
+
+    let (_, saved, _) = tool(
+        &mut browser,
+        "add_application",
+        json!({ "company_name": "Globex", "position": "Engineer", "status": "saved" }),
+    );
+
+    assert_eq!(saved["applied_on"], Value::Null);
+}
+
+#[test]
+fn an_assistant_can_log_events_and_read_the_summary() {
+    let mut browser = Browser::new();
+    let id = browser.add("Acme", "applied");
+
+    let (ok, logged, _) = tool(
+        &mut browser,
+        "add_timeline_event",
+        json!({ "application_id": id, "kind": "technical_interview", "details": "Pairing on a parser" }),
+    );
+
+    assert!(ok, "{logged}");
+    assert_eq!(logged["event"]["details"], "Pairing on a parser");
+    assert_eq!(logged["event"]["date"], "2026-03-10");
+    assert_eq!(logged["application"]["status"], "interviewing");
+    assert_eq!(logged["application"]["status_changed"], true);
+
+    let (_, described, _) = tool(&mut browser, "get_application", json!({ "id": id }));
+
+    assert!(
+        described["timeline"]
+            .as_array()
+            .expect("timeline")
+            .iter()
+            .any(|entry| entry["kind"] == "technical_interview")
+    );
+
+    let (_, insights, _) = tool(&mut browser, "get_insights", json!({}));
+
+    assert_eq!(insights["totals"]["total"], 1);
+    assert_eq!(insights["name"], Value::Null);
+
+    let (_, categories, _) = tool(&mut browser, "list_categories", json!({}));
+
+    assert_eq!(categories["categories"], json!([]));
+}
+
+#[test]
+fn an_assistant_is_told_what_was_wrong_with_a_call() {
+    let mut browser = Browser::new();
+
+    let (ok, message, _) = tool(
+        &mut browser,
+        "add_application",
+        json!({ "company_name": "", "position": "Engineer" }),
+    );
+
+    assert!(!ok);
+    assert_eq!(message, "The company name field is required.");
+
+    let (ok, message, _) = tool(&mut browser, "search_applications", json!({ "category": "Nowhere" }));
+
+    assert!(!ok);
+    assert!(
+        message
+            .as_str()
+            .expect("message")
+            .starts_with("There is no category called `Nowhere`.")
+    );
+
+    let (ok, message, _) = tool(&mut browser, "get_application", json!({ "id": 99 }));
+
+    assert!(!ok);
+    assert!(
+        message
+            .as_str()
+            .expect("message")
+            .starts_with("There is no application with the id 99.")
+    );
+
+    let (ok, message, _) = tool(&mut browser, "erase_everything", json!({}));
+
+    assert!(!ok);
+    assert_eq!(message, "There is no tool called `erase_everything`.");
+}

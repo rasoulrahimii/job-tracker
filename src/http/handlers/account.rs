@@ -4,6 +4,7 @@ use laravel::inertia;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 
+use crate::http::handlers::settings;
 use crate::models::User;
 
 #[laravel::input]
@@ -80,5 +81,5 @@ pub async fn destroy(auth: Auth<User>, _input: Valid<DisableSignIn>) -> laravel:
 
     inertia::flash("toast", "Sign-in is off. The tracker is open again.")?;
 
-    Ok(Redirect::to("/settings"))
+    Ok(redirect!(settings::show))
 }

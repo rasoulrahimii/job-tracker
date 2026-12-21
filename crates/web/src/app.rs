@@ -114,6 +114,11 @@ impl App {
         &self.store.data
     }
 
+    /// The category with this name, created if there is none yet.
+    pub fn category_named(&mut self, name: &str, now: &str) -> i64 {
+        self.store.category_named(name, now)
+    }
+
     pub fn handle(&mut self, request: &Request) -> Response {
         let context = Context {
             url: Url::parse(&request.url),
@@ -422,8 +427,29 @@ impl App {
             json!({
                 "categories": self.categories(),
                 "defaults": { "category_id": category, "status": status, "applied_on": context.today },
+                "known": self.known(),
             }),
         )
+    }
+
+    /// Enough of every application for the new-application form to say "you have applied here before".
+    fn known(&self) -> Vec<Value> {
+        let mut applications: Vec<&Application> = self.store.data.applications.iter().collect();
+
+        applications.sort_by_key(|application| std::cmp::Reverse((application.applied_on, application.id)));
+
+        applications
+            .into_iter()
+            .map(|application| {
+                json!({
+                    "id": application.id,
+                    "company_name": application.company_name,
+                    "position": application.position,
+                    "status": application.status,
+                    "applied_on": application.applied_on,
+                })
+            })
+            .collect()
     }
 
     fn read_application(&self, input: &mut Input<'_>) -> Option<Application> {

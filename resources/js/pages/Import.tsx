@@ -4,7 +4,7 @@ import type { DragEvent, FormEvent, ReactNode } from 'react';
 import { useRef, useState } from 'react';
 
 import { Button, Card, Field, Input, Select } from '@/components/ui';
-import AppLayout, { PageHeader } from '@/layouts/AppLayout';
+import AppLayout, { Page, PageHeader } from '@/layouts/AppLayout';
 import { cx, plural } from '@/lib/format';
 import { STATUSES } from '@/lib/statuses';
 import type { Category } from '@/types';
@@ -23,7 +23,7 @@ interface Props {
 
 export default function Import({ file, targets, categories }: Props) {
     return (
-        <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+        <Page>
             <PageHeader
                 title="Import"
                 subtitle="Bring applications in from a spreadsheet. Each sheet or tab becomes one import, usually into its own category."
@@ -33,7 +33,7 @@ export default function Import({ file, targets, categories }: Props) {
             ) : (
                 <UploadStep />
             )}
-        </div>
+        </Page>
     );
 }
 
@@ -73,16 +73,14 @@ function UploadStep() {
                     onDrop={onDrop}
                     disabled={form.processing}
                     className={cx(
-                        'flex w-full flex-col items-center gap-3 rounded-xl border-2 border-dashed px-6 py-14 text-center transition-colors',
+                        'flex w-full flex-col items-center gap-3 rounded-control border-2 border-dashed px-6 py-14 text-center transition-colors',
                         over
-                            ? 'border-accent bg-accent-soft'
-                            : 'border-line-strong hover:border-accent hover:bg-subtle/60',
+                            ? 'border-ink bg-marker-wash/40'
+                            : 'border-line-strong hover:border-ink hover:bg-subtle/60',
                     )}
                 >
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent-ink">
-                        <Upload className="size-6" />
-                    </span>
-                    <span className="text-base font-semibold text-ink">
+                    <Upload className="size-6 text-muted" />
+                    <span className="display text-xl text-ink">
                         {form.processing ? 'Reading the file…' : 'Drop a CSV file here, or click to choose'}
                     </span>
                     <span className="max-w-sm text-sm text-muted">
@@ -104,7 +102,7 @@ function UploadStep() {
             </Card>
 
             <Card className="p-5 lg:col-span-2">
-                <h2 className="text-sm font-semibold text-ink">Getting a CSV file</h2>
+                <h2 className="text-[15px] font-semibold text-ink">Getting a CSV file</h2>
                 <dl className="mt-3 space-y-3 text-sm">
                     <div>
                         <dt className="font-medium text-ink">Google Sheets</dt>
@@ -168,7 +166,7 @@ function Mapping({ file, targets, categories }: MappingProps) {
     return (
         <form onSubmit={submit} className="space-y-5">
             <Card className="flex flex-wrap items-center gap-3 p-4">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
+                <span className="flex size-10 items-center justify-center rounded-control bg-subtle text-ink">
                     <FileSpreadsheet className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -185,7 +183,7 @@ function Mapping({ file, targets, categories }: MappingProps) {
 
             <Card className="overflow-hidden">
                 <div className="border-b border-line px-5 py-4">
-                    <h2 className="text-sm font-semibold text-ink">1. Check what each column means</h2>
+                    <h2 className="text-[15px] font-semibold text-ink">1. Check what each column means</h2>
                     <p className="mt-0.5 text-sm text-muted">
                         These are guessed from the column names. Change any that are wrong.
                     </p>
@@ -225,17 +223,14 @@ function Mapping({ file, targets, categories }: MappingProps) {
                     ))}
                 </ul>
                 {(errors.mapping || !hasCompany) && (
-                    <p
-                        role="alert"
-                        className="border-t border-line bg-amber-50 px-5 py-3 text-sm text-amber-800 dark:bg-amber-400/10 dark:text-amber-300"
-                    >
+                    <p role="alert" className="border-t border-line bg-marker-wash/50 px-5 py-3 text-sm text-ink">
                         {errors.mapping ?? 'Choose which column holds the company name.'}
                     </p>
                 )}
             </Card>
 
             <Card className="p-5">
-                <h2 className="text-sm font-semibold text-ink">2. Choose where they go</h2>
+                <h2 className="text-[15px] font-semibold text-ink">2. Choose where they go</h2>
                 <div className="mt-4 grid gap-5 sm:grid-cols-2">
                     <fieldset>
                         <legend className="mb-1.5 text-[13px] font-medium text-ink">Category</legend>
@@ -355,10 +350,7 @@ function Choice({
 }) {
     return (
         <div
-            className={cx(
-                'rounded-xl p-3 ring-1 transition-colors',
-                checked ? 'bg-accent-soft/50 ring-accent' : 'ring-line',
-            )}
+            className={cx('rounded-control p-3 ring-1 transition-colors', checked ? 'bg-subtle ring-ink' : 'ring-line')}
         >
             <label className="flex items-center gap-2 text-sm font-medium text-ink">
                 <input

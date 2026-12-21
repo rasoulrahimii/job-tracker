@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::passkey_challenges::{REGISTRATION, failure, site};
-use crate::models::{Passkey, User};
+use crate::models::{Passkey, PasskeyPolicy, User};
 use crate::support::webauthn::{self, Registration};
 
 #[laravel::input]
@@ -66,7 +66,7 @@ pub async fn store(
 }
 
 pub async fn destroy(Authenticated(user): Authenticated<User>, passkey: Passkey) -> laravel::Result<Redirect> {
-    laravel::abort_if(passkey.user_id != user.id, 404)?;
+    user.authorize(PasskeyPolicy::delete, &passkey).await?;
 
     let name = passkey.name.clone();
 

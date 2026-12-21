@@ -1,18 +1,12 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowUpDown,
-    BellRing,
-    CalendarClock,
     ChevronLeft,
     ChevronRight,
     ExternalLink,
     FolderInput,
-    Inbox,
-    MapPin,
-    MessagesSquare,
     Plus,
     Search,
-    SearchX,
     Sparkles,
     Star,
     Trash2,
@@ -20,15 +14,16 @@ import {
     X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { confirm } from '@/components/confirm';
 import { StatusMenu, updateStatus } from '@/components/status';
-import { Avatar, Button, buttonClass, Card, EmptyState, Kbd, MenuItem, Popover, Select } from '@/components/ui';
-import AppLayout, { PageHeader } from '@/layouts/AppLayout';
+import { EXITS, TRACK } from '@/components/track';
+import { Button, buttonClass, Card, EmptyState, Kbd, MenuItem, Popover, Select } from '@/components/ui';
+import AppLayout, { Page, PageHeader } from '@/layouts/AppLayout';
 import { cx, firstLine, formatDate, lines, plural, relativeDay } from '@/lib/format';
-import { categoryDot, eventKindMeta, STATUSES, WORK_MODES, workModeLabel } from '@/lib/statuses';
-import type { Activity, ApplicationSummary, Filters, Paginated, SharedProps } from '@/types';
+import { categoryDot, eventKindMeta, statusMeta, STATUSES, WORK_MODES, workModeLabel } from '@/lib/statuses';
+import type { Activity, ApplicationSummary, Category, Filters, Paginated, SharedProps } from '@/types';
 
 interface Props {
     applications: Paginated<ApplicationSummary>;
@@ -39,6 +34,13 @@ interface Props {
 }
 
 type FilterPatch = Partial<Record<keyof Filters, string | number | boolean | null>>;
+
+const SORTS = [
+    { key: null, label: 'Newest first' },
+    { key: 'oldest', label: 'Oldest first' },
+    { key: 'updated', label: 'Recently updated' },
+    { key: 'company', label: 'Company A–Z' },
+];
 
 function visit(filters: Filters, patch: FilterPatch) {
     const next = { ...filters, ...patch };
@@ -63,9 +65,7 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
 
     const rows = applications.data;
     const hasAny = (sidebar?.total ?? 0) > 0;
-    const filtering = Boolean(
-        filters.q || filters.category || filters.status || filters.work_mode || filters.starred || filters.sort,
-    );
+    const narrowed = Boolean(filters.q || filters.status || filters.work_mode || filters.starred);
     const category = categories.find((item) => item.id === filters.category);
 
     useEffect(() => {
@@ -73,10 +73,10 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
             const target = event.target as HTMLElement;
             const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
 
-            if ((event.key === '/' && !typing) || (event.key === 'k' && (event.metaKey || event.ctrlKey))) {
+            if (event.key === '/' && !typing && searchInput.current) {
                 event.preventDefault();
-                searchInput.current?.focus();
-                searchInput.current?.select();
+                searchInput.current.focus();
+                searchInput.current.select();
             }
         };
 
@@ -89,6 +89,10 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
         setSelected(new Set());
     }, [applications]);
 
+    useEffect(() => {
+        setSearch(filters.q ?? '');
+    }, [filters.q]);
+
     function onSearch(value: string) {
         setSearch(value);
         window.clearTimeout(debounce.current);
@@ -97,24 +101,11 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
 
     function clearFilters() {
         setSearch('');
-        router.get('/', {}, { preserveState: true, replace: true });
+        router.get('/', filters.category ? { category: String(filters.category) } : {}, {
+            preserveState: true,
+            replace: true,
+        });
     }
-
-    const tabs = useMemo(
-        () => [
-            { key: null as string | null, label: 'All', count: counts.all ?? 0, dot: '' },
-            { key: 'active', label: 'Active', count: counts.active ?? 0, dot: '' },
-            ...STATUSES.filter((status) => (counts[status.key] ?? 0) > 0 || filters.status === status.key).map(
-                (status) => ({
-                    key: status.key as string | null,
-                    label: status.label,
-                    count: counts[status.key] ?? 0,
-                    dot: status.dot,
-                }),
-            ),
-        ],
-        [counts, filters.status],
-    );
 
     const allSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
 
@@ -147,228 +138,164 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
     }
 
     return (
-        <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:py-8">
+        <Page>
             <PageHeader
                 title={category ? category.name : 'Applications'}
                 subtitle={
                     !hasAny
                         ? 'Every job you apply to, in one place.'
-                        : filtering
-                          ? `${plural(applications.total, 'application')} ${applications.total === 1 ? 'matches' : 'match'}`
-                          : `${plural(counts.all ?? 0, 'application')} · ${counts.active ?? 0} active`
-                }
-                actions={
-                    <span className="hidden sm:block">
-                        <Link href="/applications/create" className={buttonClass('primary')}>
-                            <Plus className="size-4" />
-                            New application
-                        </Link>
-                    </span>
+                        : narrowed
+                          ? `${plural(applications.total, 'application')} ${applications.total === 1 ? 'matches' : 'match'}.`
+                          : `${counts.all ?? 0} tracked, ${counts.active ?? 0} still in play.`
                 }
             />
 
-            {(follow_ups.length > 0 || upcoming.length > 0) && !filtering && (
-                <div className="grid gap-3 md:grid-cols-2">
+            {categories.length > 0 && hasAny && (
+                <Scopes
+                    categories={categories}
+                    total={sidebar?.total ?? 0}
+                    active={filters.category}
+                    onPick={(id) => visit(filters, { category: id })}
+                />
+            )}
+
+            {(follow_ups.length > 0 || upcoming.length > 0) && !narrowed && (
+                <section aria-label="Needs you" className="grid gap-x-10 gap-y-5 md:grid-cols-2">
                     {upcoming.length > 0 && (
-                        <Reminders
-                            icon={<CalendarClock className="size-4" />}
-                            title="Coming up"
-                            tone="text-violet-600 dark:text-violet-300"
-                        >
+                        <Reminders title="Coming up">
                             {upcoming.map((event) => (
-                                <ReminderLink
+                                <Reminder
                                     key={event.id}
                                     href={`/applications/${event.application_id}`}
+                                    when={formatDate(event.happened_on, today)}
+                                    relative={relativeDay(event.happened_on, today)}
                                     primary={event.company_name}
                                     secondary={event.title ?? eventKindMeta(event.kind).label}
-                                    when={`${formatDate(event.happened_on, today)} · ${relativeDay(event.happened_on, today)}`}
                                 />
                             ))}
                         </Reminders>
                     )}
                     {follow_ups.length > 0 && (
-                        <Reminders
-                            icon={<BellRing className="size-4" />}
-                            title="Follow up"
-                            tone="text-amber-600 dark:text-amber-300"
-                        >
+                        <Reminders title="Follow up">
                             {follow_ups.map((application) => (
-                                <ReminderLink
+                                <Reminder
                                     key={application.id}
                                     href={`/applications/${application.id}`}
+                                    when={formatDate(application.follow_up_on, today)}
+                                    relative={relativeDay(application.follow_up_on, today)}
                                     primary={application.company_name}
                                     secondary={firstLine(application.position)}
-                                    when={relativeDay(application.follow_up_on, today)}
                                 />
                             ))}
                         </Reminders>
                     )}
-                </div>
+                </section>
             )}
 
             {hasAny && (
-                <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative min-w-56 flex-1">
-                            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
-                            <input
-                                ref={searchInput}
-                                type="search"
-                                value={search}
-                                onChange={(event) => onSearch(event.target.value)}
-                                placeholder="Search companies, roles, notes, job postings, interviews…"
-                                aria-label="Search applications"
-                                className="h-10 w-full rounded-xl bg-surface pr-14 pl-9 text-sm text-ink shadow-card ring-1 ring-line placeholder:text-faint focus:ring-2 focus:ring-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-                            />
-                            <span className="pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 sm:block">
-                                {search ? null : <Kbd>/</Kbd>}
-                            </span>
-                            {search && (
-                                <button
-                                    type="button"
-                                    aria-label="Clear search"
-                                    onClick={() => onSearch('')}
-                                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-faint hover:bg-subtle hover:text-ink"
-                                >
-                                    <X className="size-4" />
-                                </button>
-                            )}
-                        </div>
+                <Pipeline
+                    counts={counts}
+                    active={filters.status ?? null}
+                    onPick={(status) => visit(filters, { status })}
+                />
+            )}
 
-                        {categories.length > 0 && (
-                            <Select
-                                aria-label="Category"
-                                variant="filter"
-                                width="w-52"
-                                value={filters.category ?? ''}
-                                onChange={(event) => visit(filters, { category: event.target.value || null })}
-                            >
-                                <option value="">All categories</option>
-                                {categories.map((item) => (
-                                    <option key={item.id} value={item.id}>
-                                        {item.name}
-                                    </option>
-                                ))}
-                            </Select>
-                        )}
-
-                        <Select
-                            aria-label="Work mode"
-                            variant="filter"
-                            width="w-44"
-                            value={filters.work_mode ?? ''}
-                            onChange={(event) => visit(filters, { work_mode: event.target.value || null })}
-                        >
-                            <option value="">Any work mode</option>
-                            {WORK_MODES.map((mode) => (
-                                <option key={mode.key} value={mode.key}>
-                                    {mode.label}
-                                </option>
-                            ))}
-                        </Select>
-
-                        <button
-                            type="button"
-                            aria-pressed={Boolean(filters.starred)}
-                            title="Only starred"
-                            onClick={() => visit(filters, { starred: filters.starred ? null : true })}
-                            className={cx(
-                                'flex size-10 items-center justify-center rounded-xl bg-surface shadow-card ring-1 ring-line transition-colors',
-                                filters.starred ? 'text-amber-500' : 'text-faint hover:text-ink',
-                            )}
-                        >
-                            <Star className={cx('size-4', filters.starred && 'fill-current')} />
-                        </button>
-
-                        <Popover
-                            align="right"
-                            trigger={({ toggle: open }) => (
-                                <button
-                                    type="button"
-                                    onClick={open}
-                                    title="Sort"
-                                    aria-label="Sort"
-                                    className="flex size-10 items-center justify-center rounded-xl bg-surface text-muted shadow-card ring-1 ring-line hover:text-ink"
-                                >
-                                    <ArrowUpDown className="size-4" />
-                                </button>
-                            )}
-                        >
-                            {(close) => (
-                                <>
-                                    {[
-                                        { key: null, label: 'Newest first' },
-                                        { key: 'oldest', label: 'Oldest first' },
-                                        { key: 'updated', label: 'Recently updated' },
-                                        { key: 'company', label: 'Company A–Z' },
-                                    ].map((option) => (
-                                        <MenuItem
-                                            key={option.label}
-                                            active={(filters.sort ?? null) === option.key}
-                                            onClick={() => {
-                                                close();
-                                                visit(filters, { sort: option.key });
-                                            }}
-                                        >
-                                            {option.label}
-                                        </MenuItem>
-                                    ))}
-                                </>
-                            )}
-                        </Popover>
-                    </div>
-
-                    <div
-                        className="scrollbar-thin -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
-                        role="tablist"
-                        aria-label="Status"
-                    >
-                        {tabs.map((tab) => {
-                            const active = (filters.status ?? null) === tab.key;
-
-                            return (
-                                <button
-                                    key={tab.label}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={active}
-                                    onClick={() => visit(filters, { status: tab.key })}
-                                    className={cx(
-                                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors',
-                                        active
-                                            ? 'bg-ink text-canvas'
-                                            : 'bg-surface text-muted ring-1 ring-line hover:text-ink',
-                                    )}
-                                >
-                                    {tab.dot && <span className={cx('size-1.5 rounded-full', tab.dot)} />}
-                                    {tab.label}
-                                    <span className={cx('tabular-nums', active ? 'opacity-70' : 'text-faint')}>
-                                        {tab.count}
-                                    </span>
-                                </button>
-                            );
-                        })}
-                        {filtering && (
+            {hasAny && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-56 flex-1">
+                        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
+                        <input
+                            ref={searchInput}
+                            type="search"
+                            value={search}
+                            onChange={(event) => onSearch(event.target.value)}
+                            placeholder="Search companies, roles, notes, job postings, interviews"
+                            aria-label="Search applications"
+                            className="h-9 w-full rounded-control bg-surface pr-12 pl-9 text-sm text-ink ring-1 ring-line-strong ring-inset placeholder:text-faint focus:ring-2 focus:ring-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                        />
+                        {search ? (
                             <button
                                 type="button"
-                                onClick={clearFilters}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] font-medium text-accent hover:bg-accent-soft"
+                                aria-label="Clear search"
+                                onClick={() => onSearch('')}
+                                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-control p-1 text-faint hover:bg-subtle hover:text-ink"
                             >
-                                <X className="size-3.5" />
-                                Clear filters
+                                <X className="size-4" />
                             </button>
+                        ) : (
+                            <span className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 sm:block">
+                                <Kbd>/</Kbd>
+                            </span>
                         )}
                     </div>
+
+                    <Select
+                        aria-label="Work mode"
+                        variant="filter"
+                        width="w-40"
+                        value={filters.work_mode ?? ''}
+                        onChange={(event) => visit(filters, { work_mode: event.target.value || null })}
+                    >
+                        <option value="">Any work mode</option>
+                        {WORK_MODES.map((mode) => (
+                            <option key={mode.key} value={mode.key}>
+                                {mode.label}
+                            </option>
+                        ))}
+                    </Select>
+
+                    <button
+                        type="button"
+                        aria-pressed={Boolean(filters.starred)}
+                        onClick={() => visit(filters, { starred: filters.starred ? null : true })}
+                        className={cx(buttonClass('ghost'), filters.starred && 'bg-subtle text-ink')}
+                    >
+                        <Star className={cx('size-4', filters.starred && 'fill-amber-400 text-amber-500')} />
+                        Starred
+                    </button>
+
+                    <Popover
+                        align="right"
+                        trigger={({ toggle: open }) => (
+                            <button type="button" onClick={open} className={buttonClass('ghost')}>
+                                <ArrowUpDown className="size-4" />
+                                {SORTS.find((option) => option.key === (filters.sort ?? null))?.label ?? 'Sort'}
+                            </button>
+                        )}
+                    >
+                        {(close) => (
+                            <>
+                                {SORTS.map((option) => (
+                                    <MenuItem
+                                        key={option.label}
+                                        active={(filters.sort ?? null) === option.key}
+                                        onClick={() => {
+                                            close();
+                                            visit(filters, { sort: option.key });
+                                        }}
+                                    >
+                                        {option.label}
+                                    </MenuItem>
+                                ))}
+                            </>
+                        )}
+                    </Popover>
+
+                    {narrowed && (
+                        <button type="button" onClick={clearFilters} className={buttonClass('ghost')}>
+                            <X className="size-4" />
+                            Clear filters
+                        </button>
+                    )}
                 </div>
             )}
 
             {!hasAny ? (
                 <Card>
                     <EmptyState
-                        icon={<Inbox className="size-6" />}
-                        title="No applications yet"
+                        title="Nothing tracked yet"
                         action={
-                            <div className="flex flex-wrap justify-center gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <Link href="/applications/create" className={buttonClass('primary')}>
                                     <Plus className="size-4" />
                                     Add your first application
@@ -387,14 +314,13 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                         }
                     >
                         {storage === 'browser'
-                            ? 'Add applications one by one, or bring in your spreadsheet. Everything you enter stays in this browser: nothing is uploaded, and there is no account.'
-                            : 'Add applications one by one, or bring your existing spreadsheet in with the importer.'}
+                            ? 'Add applications one by one, or bring in the spreadsheet you already keep. Everything you enter stays in this browser: nothing is uploaded, and there is no account.'
+                            : 'Add applications one by one, or bring in the spreadsheet you already keep with the importer.'}
                     </EmptyState>
                 </Card>
             ) : rows.length === 0 ? (
                 <Card>
                     <EmptyState
-                        icon={<SearchX className="size-6" />}
                         title="Nothing matches"
                         action={
                             <Button variant="secondary" onClick={clearFilters}>
@@ -402,7 +328,7 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                             </Button>
                         }
                     >
-                        Try fewer words or a different filter. Search looks through companies, roles, notes, cover
+                        Try fewer words or a different stage. Search looks through companies, roles, notes, cover
                         letters, job postings and timeline entries.
                     </EmptyState>
                 </Card>
@@ -411,8 +337,8 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                     <div className="hidden md:block">
                         <table className="w-full table-fixed text-left text-sm">
                             <thead>
-                                <tr className="border-b border-line text-xs font-medium text-faint">
-                                    <th className="w-10 py-2.5 pl-4">
+                                <tr className="border-b border-line text-[13px] text-muted">
+                                    <th className="w-11 py-2.5 pl-4">
                                         <input
                                             type="checkbox"
                                             aria-label="Select all on this page"
@@ -425,11 +351,11 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                                             className="size-4 rounded border-line-strong accent-accent"
                                         />
                                     </th>
-                                    <th className="py-2.5 pr-3 font-medium">Company &amp; role</th>
-                                    <th className="w-36 px-3 py-2.5 font-medium">Status</th>
-                                    <th className="w-28 px-3 py-2.5 font-medium">Applied</th>
+                                    <th className="py-2.5 pr-3 font-medium">Company and role</th>
+                                    <th className="w-40 px-3 py-2.5 font-medium">Stage</th>
+                                    <th className="w-32 px-3 py-2.5 font-medium">Applied</th>
                                     <th className="hidden w-44 px-3 py-2.5 font-medium lg:table-cell">Where</th>
-                                    <th className="hidden w-48 px-3 py-2.5 font-medium xl:table-cell">Salary</th>
+                                    <th className="hidden w-44 px-3 py-2.5 font-medium xl:table-cell">Salary</th>
                                     <th className="w-20 py-2.5 pr-4" />
                                 </tr>
                             </thead>
@@ -451,19 +377,21 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
 
                     <ul className="divide-y divide-line md:hidden">
                         {rows.map((row) => (
-                            <li key={row.id} className="flex items-start gap-3 px-4 py-3">
-                                <Avatar name={row.company_name} />
+                            <li key={row.id} className="flex items-start gap-3 px-4 py-3.5">
                                 <Link href={`/applications/${row.id}`} className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium text-ink">{row.company_name}</span>
+                                    <span className="block truncate text-[15px] font-semibold text-ink">
+                                        {row.company_name}
+                                    </span>
                                     <span className="block truncate text-sm text-muted">{firstLine(row.position)}</span>
                                     <span className="mt-1 block text-xs text-faint">
                                         {row.applied_on
                                             ? `Applied ${relativeDay(row.applied_on, today)}`
                                             : 'Not applied yet'}
-                                        {row.interviews > 0 && ` · ${plural(row.interviews, 'interview')}`}
+                                        {row.interviews > 0 && `, ${plural(row.interviews, 'interview')}`}
                                     </span>
                                 </Link>
                                 <StatusMenu
+                                    track
                                     value={row.status}
                                     align="right"
                                     onChange={(status) => updateStatus(row.id, status)}
@@ -474,7 +402,7 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
 
                     {applications.last_page > 1 && (
                         <div className="flex items-center justify-between border-t border-line px-4 py-3 text-sm text-muted">
-                            <span>
+                            <span className="tabular-nums">
                                 {applications.from}–{applications.to} of {applications.total}
                             </span>
                             <span className="flex gap-2">
@@ -493,14 +421,16 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
             )}
 
             {selected.size > 0 && (
-                <div className="fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 lg:pl-60">
-                    <div className="flex animate-slide items-center gap-1 rounded-2xl bg-surface p-1.5 pl-4 shadow-pop ring-1 ring-line-strong">
-                        <span className="mr-2 text-sm font-medium text-ink">{selected.size} selected</span>
+                <div className="fixed inset-x-0 bottom-20 z-40 flex justify-center px-4 lg:bottom-6">
+                    <div className="flex animate-slide items-center gap-1 rounded-sheet bg-surface p-1.5 pl-4 shadow-pop ring-1 ring-line-strong">
+                        <span className="mr-2 text-sm font-semibold text-ink tabular-nums">
+                            {selected.size} selected
+                        </span>
                         <Popover
                             className="bottom-full mt-0 mb-2 w-52"
                             trigger={({ toggle: open }) => (
                                 <Button size="sm" variant="ghost" onClick={open}>
-                                    Set status
+                                    Set stage
                                 </Button>
                             )}
                         >
@@ -571,18 +501,180 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
                             type="button"
                             aria-label="Clear selection"
                             onClick={() => setSelected(new Set())}
-                            className="ml-1 rounded-lg p-1.5 text-faint hover:bg-subtle hover:text-ink"
+                            className="ml-1 rounded-control p-1.5 text-faint hover:bg-subtle hover:text-ink"
                         >
                             <X className="size-4" />
                         </button>
                     </div>
                 </div>
             )}
-        </div>
+        </Page>
     );
 }
 
 Index.layout = (page: ReactNode) => <AppLayout>{page}</AppLayout>;
+
+interface ScopesProps {
+    categories: Category[];
+    total: number;
+    active: number | null;
+    onPick: (id: number | null) => void;
+}
+
+/** Categories are separate job searches, so they sit above everything else as the thing you are looking at. */
+function Scopes({ categories, total, active, onPick }: ScopesProps) {
+    const scopes = [
+        { id: null as number | null, name: 'Every search', count: total, color: null as string | null },
+        ...categories.map((item) => ({
+            id: item.id as number | null,
+            name: item.name,
+            count: item.job_applications_count ?? 0,
+            color: item.color as string | null,
+        })),
+    ];
+
+    return (
+        <div
+            className="scrollbar-thin -mx-4 flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-4 sm:mx-0 sm:px-0"
+            role="tablist"
+            aria-label="Category"
+        >
+            {scopes.map((scope) => {
+                const selected = (active ?? null) === scope.id;
+
+                return (
+                    <button
+                        key={scope.id ?? 'all'}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => onPick(scope.id)}
+                        className={cx(
+                            '-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors first:pl-0',
+                            selected ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink',
+                        )}
+                    >
+                        {scope.color && <span className={cx('size-2 rounded-full', categoryDot(scope.color))} />}
+                        {scope.name}
+                        <span className="font-medium text-faint tabular-nums">{scope.count}</span>
+                    </button>
+                );
+            })}
+            <Link
+                href="/settings#categories"
+                className="ml-auto shrink-0 py-2.5 pl-4 text-[13px] text-faint hover:text-ink"
+            >
+                Edit categories
+            </Link>
+        </div>
+    );
+}
+
+interface PipelineProps {
+    counts: Record<string, number>;
+    active: string | null;
+    onPick: (status: string | null) => void;
+}
+
+/** The whole search as a line with stops. Each stop is also the filter for the applications waiting at it. */
+function Pipeline({ counts, active, onPick }: PipelineProps) {
+    return (
+        <div
+            className="scrollbar-thin -mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
+            role="tablist"
+            aria-label="Stage"
+        >
+            <div className="flex min-w-[58rem] items-stretch">
+                <div className="mr-6 flex border-r border-line pr-6">
+                    <Stop
+                        label="In play"
+                        count={counts.active ?? 0}
+                        selected={active === 'active'}
+                        onClick={() => onPick(active === 'active' ? null : 'active')}
+                    />
+                </div>
+
+                <div className="flex flex-1">
+                    {TRACK.map((key, index) => (
+                        <Stop
+                            key={key}
+                            label={statusMeta(key).label}
+                            count={counts[key] ?? 0}
+                            selected={active === key}
+                            onClick={() => onPick(active === key ? null : key)}
+                            line={index === TRACK.length - 1 ? 'end' : 'solid'}
+                            dot={statusMeta(key).dot}
+                            grow
+                        />
+                    ))}
+                </div>
+
+                <div className="ml-6 flex gap-5 border-l border-line pl-6">
+                    {EXITS.map((key) => (
+                        <Stop
+                            key={key}
+                            label={statusMeta(key).label}
+                            count={counts[key] ?? 0}
+                            selected={active === key}
+                            onClick={() => onPick(active === key ? null : key)}
+                            dot={statusMeta(key).dot}
+                        />
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+interface StopProps {
+    label: string;
+    count: number;
+    selected: boolean;
+    onClick: () => void;
+    line?: 'solid' | 'end';
+    dot?: string;
+    grow?: boolean;
+}
+
+function Stop({ label, count, selected, onClick, line, dot, grow }: StopProps) {
+    return (
+        <button
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={onClick}
+            className={cx('group block shrink-0 rounded-control text-left', grow && 'min-w-0 flex-1')}
+        >
+            <span
+                className={cx(
+                    'display block text-[1.75rem] tabular-nums transition-colors',
+                    count === 0 && !selected ? 'text-faint' : 'text-ink',
+                )}
+            >
+                <span className={cx(selected && 'mark')}>{count}</span>
+            </span>
+            <span className="relative mt-2 block h-2.5">
+                {line && (
+                    <span
+                        className={cx(
+                            'absolute top-1/2 left-0 h-px -translate-y-1/2 bg-line-strong',
+                            line === 'end' ? 'w-0' : 'right-0',
+                        )}
+                    />
+                )}
+                {dot && <span className={cx('absolute top-0 left-0 size-2.5 rounded-full ring-4 ring-canvas', dot)} />}
+            </span>
+            <span
+                className={cx(
+                    'mt-1.5 block text-xs whitespace-nowrap transition-colors',
+                    selected ? 'font-semibold text-ink' : 'font-medium text-muted group-hover:text-ink',
+                )}
+            >
+                {label}
+            </span>
+        </button>
+    );
+}
 
 interface RowProps {
     row: ApplicationSummary;
@@ -601,9 +693,9 @@ function Row({ row, today, selected, onToggle, categoryColor, showCategory }: Ro
     return (
         <tr
             onClick={() => router.visit(`/applications/${row.id}`)}
-            className={cx('group cursor-pointer transition-colors hover:bg-subtle/60', selected && 'bg-accent-soft/50')}
+            className={cx('group cursor-pointer transition-colors hover:bg-subtle/50', selected && 'bg-accent-soft/60')}
         >
-            <td className="py-3 pl-4 align-middle" onClick={(event) => event.stopPropagation()}>
+            <td className="py-3.5 pl-4 align-middle" onClick={(event) => event.stopPropagation()}>
                 <input
                     type="checkbox"
                     aria-label={`Select ${row.company_name}`}
@@ -612,56 +704,47 @@ function Row({ row, today, selected, onToggle, categoryColor, showCategory }: Ro
                     className="size-4 rounded border-line-strong accent-accent"
                 />
             </td>
-            <td className="py-3 pr-3">
-                <div className="flex items-center gap-3">
-                    <Avatar name={row.company_name} />
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                            {showCategory && categoryColor && (
-                                <span className={cx('size-1.5 shrink-0 rounded-full', categoryDot(categoryColor))} />
+            <td className="py-3.5 pr-3">
+                <div className="flex items-baseline gap-2">
+                    <Link
+                        href={`/applications/${row.id}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="truncate text-[15px] font-semibold text-ink"
+                    >
+                        {row.company_name}
+                    </Link>
+                    {showCategory && categoryColor && (
+                        <span
+                            className={cx(
+                                'size-1.5 shrink-0 -translate-y-0.5 rounded-full',
+                                categoryDot(categoryColor),
                             )}
-                            <Link
-                                href={`/applications/${row.id}`}
-                                onClick={(event) => event.stopPropagation()}
-                                className="truncate font-medium text-ink group-hover:text-accent"
-                            >
-                                {row.company_name}
-                            </Link>
-                            {row.interviews > 0 && (
-                                <span
-                                    title={plural(row.interviews, 'interview')}
-                                    className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-violet-50 px-1.5 py-px text-[11px] font-medium text-violet-700 dark:bg-violet-400/10 dark:text-violet-300"
-                                >
-                                    <MessagesSquare className="size-3" />
-                                    {row.interviews}
-                                </span>
-                            )}
-                        </div>
-                        <div className="truncate text-[13px] text-muted">
-                            {positions[0] ?? '—'}
-                            {positions.length > 1 && <span className="text-faint"> +{positions.length - 1} more</span>}
-                        </div>
-                    </div>
+                        />
+                    )}
+                    {row.interviews > 0 && (
+                        <span className="shrink-0 text-xs text-muted">{plural(row.interviews, 'interview')}</span>
+                    )}
+                </div>
+                <div className="truncate text-[13px] text-muted">
+                    {positions[0] ?? '—'}
+                    {positions.length > 1 && <span className="text-faint"> and {positions.length - 1} more</span>}
                 </div>
             </td>
-            <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
-                <StatusMenu value={row.status} onChange={(status) => updateStatus(row.id, status)} />
+            <td className="px-3 py-3.5" onClick={(event) => event.stopPropagation()}>
+                <StatusMenu track value={row.status} onChange={(status) => updateStatus(row.id, status)} />
             </td>
-            <td className="px-3 py-3 whitespace-nowrap">
-                <div className="text-ink">{formatDate(row.applied_on, today)}</div>
+            <td className="px-3 py-3.5 whitespace-nowrap">
+                <div className="text-ink tabular-nums">{formatDate(row.applied_on, today)}</div>
                 <div className="text-xs text-faint">{relativeDay(row.applied_on, today)}</div>
             </td>
-            <td className="hidden px-3 py-3 lg:table-cell">
-                <div className="flex items-center gap-1 truncate text-muted">
-                    {row.location && <MapPin className="size-3.5 shrink-0 text-faint" />}
-                    <span className="truncate">{firstLine(row.location) || mode || '—'}</span>
-                </div>
+            <td className="hidden px-3 py-3.5 lg:table-cell">
+                <div className="truncate text-ink">{firstLine(row.location) || mode || '—'}</div>
                 {row.location && mode && <div className="text-xs text-faint">{mode}</div>}
             </td>
-            <td className="hidden px-3 py-3 xl:table-cell">
+            <td className="hidden px-3 py-3.5 xl:table-cell">
                 <span className="line-clamp-2 text-[13px] text-muted">{row.salary ?? '—'}</span>
             </td>
-            <td className="py-3 pr-4" onClick={(event) => event.stopPropagation()}>
+            <td className="py-3.5 pr-4" onClick={(event) => event.stopPropagation()}>
                 <div className="flex items-center justify-end gap-0.5">
                     <button
                         type="button"
@@ -675,10 +758,10 @@ function Row({ row, today, selected, onToggle, categoryColor, showCategory }: Ro
                             )
                         }
                         className={cx(
-                            'rounded-md p-1.5 transition-colors',
+                            'rounded-control p-1.5 transition-colors',
                             row.starred
                                 ? 'text-amber-500'
-                                : 'text-faint opacity-0 group-hover:opacity-100 hover:text-amber-500 focus:opacity-100',
+                                : 'text-faint opacity-0 group-hover:opacity-100 hover:text-amber-500 focus-visible:opacity-100',
                         )}
                     >
                         <Star className={cx('size-4', row.starred && 'fill-current')} />
@@ -690,7 +773,7 @@ function Row({ row, today, selected, onToggle, categoryColor, showCategory }: Ro
                             rel="noreferrer noopener"
                             aria-label="Open job posting"
                             title="Open job posting"
-                            className="rounded-md p-1.5 text-faint hover:bg-subtle hover:text-ink"
+                            className="rounded-control p-1.5 text-faint hover:bg-subtle hover:text-ink"
                         >
                             <ExternalLink className="size-4" />
                         </a>
@@ -701,45 +784,33 @@ function Row({ row, today, selected, onToggle, categoryColor, showCategory }: Ro
     );
 }
 
-function Reminders({
-    icon,
-    title,
-    tone,
-    children,
-}: {
-    icon: ReactNode;
-    title: string;
-    tone: string;
-    children: ReactNode;
-}) {
+function Reminders({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Card className="p-4">
-            <h2 className={cx('mb-2 flex items-center gap-2 text-sm font-semibold', tone)}>
-                {icon}
-                {title}
-            </h2>
-            <ul className="-mx-2">{children}</ul>
-        </Card>
+        <div>
+            <h2 className="mb-1 text-sm font-semibold text-ink">{title}</h2>
+            <ul className="divide-y divide-line border-y border-line">{children}</ul>
+        </div>
     );
 }
 
-function ReminderLink({
-    href,
-    primary,
-    secondary,
-    when,
-}: {
+interface ReminderProps {
     href: string;
+    when: string;
+    relative: string;
     primary: string;
     secondary: string;
-    when: string;
-}) {
+}
+
+function Reminder({ href, when, relative, primary, secondary }: ReminderProps) {
     return (
         <li>
-            <Link href={href} className="flex items-baseline gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-subtle">
-                <span className="shrink-0 font-medium text-ink">{primary}</span>
+            <Link href={href} className="group flex items-baseline gap-3 py-2.5 text-sm">
+                <span className="w-16 shrink-0 font-semibold text-ink tabular-nums">
+                    <span className="mark">{when}</span>
+                </span>
+                <span className="shrink-0 font-semibold text-ink group-hover:underline">{primary}</span>
                 <span className="min-w-0 flex-1 truncate text-muted">{secondary}</span>
-                <span className="shrink-0 text-xs text-faint">{when}</span>
+                <span className="shrink-0 text-xs text-faint">{relative}</span>
             </Link>
         </li>
     );

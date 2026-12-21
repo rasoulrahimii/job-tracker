@@ -23,6 +23,7 @@ Write it the way you would brief a friend who is filling in forms for you. The m
 | Years of experience | 7 years as a backend developer |
 | CV to attach | `Alex_Morgan_CV.pdf` in my Documents folder |
 | Category in Job Tracker | Remote roles |
+| Job Tracker address | Only if you use the browser version: the address you open it at, such as `https://example.github.io/job-tracker/` |
 
 Anything not listed here: leave the field empty and flag it.
 
