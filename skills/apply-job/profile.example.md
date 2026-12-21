@@ -1,6 +1,6 @@
 # Profile
 
-Copy this file to `profile.md` in the same folder and replace everything in it with your own details. The person below is made up. `profile.md` stays on your machine: it is ignored by git in this repository, and you should not share it.
+Save a copy of this file as `~/.job-tracker/profile.md` and replace everything in it with your own details. Where Claude cannot read your files, as on claude.ai, attach your copy to the conversation or add it to a project instead. The person below is made up. Your copy holds personal details: do not share it or commit it anywhere.
 
 Write it the way you would brief a friend who is filling in forms for you. The more specific it is, the better the answers.
 
@@ -23,7 +23,7 @@ Write it the way you would brief a friend who is filling in forms for you. The m
 | Years of experience | 7 years as a backend developer |
 | CV to attach | `Alex_Morgan_CV.pdf` in my Documents folder |
 | Category in Job Tracker | Remote roles |
-| Job Tracker address | Only if you use the browser version: the address you open it at, such as `https://example.github.io/job-tracker/` |
+| Job Tracker address | Only if you open the browser version somewhere other than `https://rasoulrahimii.github.io/job-tracker/` |
 
 Anything not listed here: leave the field empty and flag it.
 

@@ -178,10 +178,27 @@ The assistant has to use the same browser profile you keep the tracker in, becau
 
 ### Skills for Claude
 
-The `skills/` folder has two [skills](https://code.claude.com/docs/en/skills) that put the MCP server to work during a job search:
+Three [skills](https://code.claude.com/docs/en/skills) come as a plugin, so you can use them without cloning this repository:
 
+- **`track-applications`**: "I have an interview at Acme on Thursday", "what should I follow up on?".
 - **`apply-job`**: give it a link to an application form. It researches the company, drafts answers in your voice from your profile and your past applications in the tracker, and fills the form in your browser. By default it never submits, uploads files or ticks consent boxes; those stay with you.
 - **`log-application`**: run it after reviewing the form. It reads your final answers from the open tab and records the application in the tracker: details, questions and answers, cover letter and a copy of the posting.
+
+In Claude Code:
+
+```bash
+claude plugin marketplace add rasoulrahimii/job-tracker
+```
+
+```bash
+claude plugin install job-tracker@job-tracker
+```
+
+On claude.ai or in the desktop app, open **Customize → Plugins**, choose **Add → Add marketplace** and enter `rasoulrahimii/job-tracker`.
+
+The skills use the browser version at <https://rasoulrahimii.github.io/job-tracker/> unless you say otherwise, or the MCP server (above) if you run the server. The plugin does not install or register the server. For the browser version, Claude has to control the browser you keep the tracker in, for example with [Claude in Chrome](https://claude.com/chrome); a chat without a browser cannot reach your data.
+
+`apply-job` needs your profile: contact details, standard answers, writing style and work history. Copy [profile.example.md](skills/apply-job/profile.example.md) to `~/.job-tracker/profile.md` and fill it in, or attach your copy to the conversation where Claude cannot read your files. It will not fill a form from the example, because the person in it is made up.
 
 `apply-job` has three opt-in modes, which only you can switch on by typing them when you start it:
 
@@ -192,21 +209,9 @@ The `skills/` folder has two [skills](https://code.claude.com/docs/en/skills) th
 | `/apply-job <link> --force` | Fills the form, attaches the CV your profile names, ticks the acknowledgements the form requires, and submits. |
 | `/apply-job <link> --force --log` | Records the application first (a submitted form can no longer be read), submits, then marks it as applied. |
 
+Installed as a plugin, the command is `/job-tracker:apply-job`; the flags are the same.
+
 With `--force` the assistant sends an application in your name without you reading it first. It still stops, leaving the form filled, when something is not covered by your profile, and it never signs in, creates accounts, solves a CAPTCHA, or enters payment or ID details. Your assistant's own rules may also have it ask you once before it submits.
-
-To install them for Claude Code:
-
-```bash
-cp -R skills/apply-job skills/log-application ~/.claude/skills/
-```
-
-```bash
-cp ~/.claude/skills/apply-job/profile.example.md ~/.claude/skills/apply-job/profile.md
-```
-
-Then fill in `profile.md` with your own contact details, standard answers, writing style and work history. The skill refuses to fill a form from the example profile, because the person in it is made up. Your `profile.md` holds personal details: keep it out of anything you publish. In this repository git ignores it.
-
-Both skills reach the tracker through its MCP server (above) or, for the browser version, through the tracker's page: put the address you open it at in your profile. `apply-job` also needs a browser tool that can read and fill pages, such as Claude in Chrome. To use them on claude.ai instead, zip each skill folder and upload it as a custom skill.
 
 ## Your data
 
@@ -248,7 +253,7 @@ Where things are:
 | `resources/js/web/` | What replaces the server in the browser: the WebAssembly loader, IndexedDB storage, a stand-in for Inertia, and what offers the tools to an assistant. |
 | `resources/css/app.css` | The look: colours, the two typefaces, and the highlighter stroke used for whatever needs attention. |
 | `database/migrations/` | The server's schema. |
-| `skills/` | Skills for people using the tracker with Claude: `apply-job` and `log-application`. |
+| `skills/`, `.claude-plugin/` | Skills for people using the tracker with Claude, and what publishes them as a plugin. Raise `version` in `plugin.json` when a skill changes, or installed copies stay as they are. |
 | `tests/`, `crates/*/tests/` | Feature tests. |
 
 ### How the browser version works

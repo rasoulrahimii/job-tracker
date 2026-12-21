@@ -1,0 +1,12 @@
+{
+    "name": "job-tracker",
+    "description": "Skills for keeping track of job applications with Job Tracker",
+    "owner": { "name": "Rasoul Rahimi" },
+    "plugins": [
+        {
+            "name": "job-tracker",
+            "source": "./",
+            "description": "Keep track of job applications with Claude"
+        }
+    ]
+}
