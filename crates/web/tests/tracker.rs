@@ -531,7 +531,7 @@ fn sample_data_fills_an_empty_tracker_only() {
     let total = page.props["applications"]["total"].as_i64().unwrap();
 
     assert!(total >= 10);
-    assert_eq!(page.props["sidebar"]["categories"].as_array().unwrap().len(), 2);
+    assert_eq!(page.props["sidebar"]["categories"].as_array().unwrap().len(), 3);
 
     let again = browser.submit("POST", "/demo", Value::Null);
 

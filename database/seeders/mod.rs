@@ -34,6 +34,7 @@ pub async fn database() -> laravel::Result<()> {
             location: sample.location.map(str::to_owned),
             work_mode: sample.work_mode,
             salary: sample.salary.map(str::to_owned),
+            visa_sponsorship: sample.visa_sponsorship.map(str::to_owned),
             job_url: sample.job_url.map(str::to_owned),
             company_website: sample.company_website.map(str::to_owned),
             source: sample.source.map(str::to_owned),

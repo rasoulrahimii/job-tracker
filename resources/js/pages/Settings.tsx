@@ -144,9 +144,10 @@ function Capture({ storage }: { storage: SharedProps['storage'] }) {
                 </p>
             </div>
             <p className="mt-4 border-t border-line pt-4 text-[13px] leading-relaxed text-muted">
-                Job boards that describe postings in the standard way fill in most of the form. Elsewhere you get the
-                page title and link, plus any text you select before clicking. What it reads goes to this tracker’s
-                address and nowhere else, and nothing is saved until you check the form and add it.
+                Job boards that describe postings in the standard way fill in most of the form. Elsewhere it makes its
+                best guess from the page’s heading, title and text; select text first to keep only that. What it reads
+                goes to this tracker’s address and nowhere else, and nothing is saved until you check the form and add
+                it. The bookmark keeps the code it was made with, so drag it here again after an update.
             </p>
         </Card>
     );

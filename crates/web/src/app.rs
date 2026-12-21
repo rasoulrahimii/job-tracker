@@ -1330,7 +1330,7 @@ impl App {
                 starred: sample.starred,
                 location: own(sample.location),
                 work_mode: sample.work_mode,
-                visa_sponsorship: None,
+                visa_sponsorship: own(sample.visa_sponsorship),
                 salary: own(sample.salary),
                 job_url: own(sample.job_url),
                 company_website: own(sample.company_website),

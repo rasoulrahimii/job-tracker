@@ -206,7 +206,7 @@ export default function ApplicationForm({ application, categories, defaults, pre
                             <Input
                                 value={data.location}
                                 onChange={(event) => setData('location', event.target.value)}
-                                placeholder="Porto, Portugal"
+                                placeholder="Berlin, Germany"
                             />
                         </Field>
                         <Field label="Work mode" error={errors.work_mode}>

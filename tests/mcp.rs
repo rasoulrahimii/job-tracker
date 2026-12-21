@@ -309,12 +309,12 @@ async fn an_update_changes_only_what_is_given(_app: Application) -> laravel::Res
 
     let updated = ok(
         "update_application",
-        json!({ "id": acme.id, "salary": "", "location": "Porto", "status": "offer", "starred": true }),
+        json!({ "id": acme.id, "salary": "", "location": "Dublin", "status": "offer", "starred": true }),
     )
     .await;
 
     assert_eq!(updated["salary"], Value::Null);
-    assert_eq!(updated["location"], "Porto");
+    assert_eq!(updated["location"], "Dublin");
     assert_eq!(updated["notes"], "Keep me");
     assert_eq!(updated["status"], "offer");
     assert_eq!(updated["starred"], true);
@@ -338,7 +338,7 @@ async fn an_update_changes_only_what_is_given(_app: Application) -> laravel::Res
     let stored = JobApplication::find_or_fail(acme.id).await?;
 
     assert_eq!(stored.company_name, "Acme");
-    assert_eq!(stored.location.as_deref(), Some("Porto"));
+    assert_eq!(stored.location.as_deref(), Some("Dublin"));
     assert_eq!(
         TimelineEvent::query()
             .filter(TimelineEvent::kind.eq(EventKind::StatusChange))
