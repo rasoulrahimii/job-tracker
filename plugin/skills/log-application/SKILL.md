@@ -24,7 +24,7 @@ Target: the user's **Job Tracker**. Its tools are `search_applications`, `get_ap
 2. **The tracker's page**, when the user keeps the tracker in their browser. Open the tracker's address (the one the user or their profile gives under "Job Tracker address", otherwise `https://rasoulrahimii.github.io/job-tracker/`) in a tab of the *same browser the user uses it in*: their data lives in that browser and nowhere else. Call the tools from the page with your browser tool's JavaScript: `await window.jobTracker.call('add_application', { company_name: 'Acme', position: 'Engineer' })`. It answers `{ ok: true, result }` or `{ ok: false, error }`, and `window.jobTracker.tools` lists every tool with its arguments. The tool names and arguments below apply unchanged.
 3. **The tracker's form**, if you can open the tracker's page but cannot run JavaScript in it. Open `<tracker address>/applications/create` (for the browser version, `<tracker address>#/applications/create`), fill in the form with the values below, and leave the **Add application** button for the user to click.
 
-If none of these is possible, stop and tell the user how to make the tracker reachable: register its MCP server (the tracker's README explains how, under "Using it from an AI assistant"), or open the browser version in the browser this assistant controls. Do not record the application anywhere else instead.
+If none of these is possible, stop and tell the user how to make the tracker reachable: register its MCP server (the tracker's README explains how, under "Connect an assistant (MCP)"), or open the browser version in the browser this assistant controls. Do not record the application anywhere else instead.
 
 | Field | What to put |
 |---|---|

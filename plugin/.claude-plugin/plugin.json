@@ -1,6 +1,6 @@
 {
     "name": "job-tracker",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "Keep track of job applications with Claude: fill application forms, log what you sent, and follow what happens next",
     "author": { "name": "Rasoul Rahimi", "url": "https://github.com/rasoulrahimii" },
     "homepage": "https://rasoulrahimii.github.io/job-tracker/",
