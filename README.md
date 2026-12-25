@@ -110,29 +110,6 @@ cargo run
 
 Open <http://localhost:8000>. You need [Rust](https://rustup.rs) 1.99 or later and [Node.js](https://nodejs.org) 22.18 or later. To look around with made-up data first, run `cargo run -- db:seed`; it only fills an empty tracker.
 
-<details>
-<summary>Without Rust or Node: download a release</summary>
-
-<br>
-
-Each [release](https://github.com/rasoulrahimii/job-tracker/releases) has an archive for Linux (x86-64) and macOS (Apple silicon) with the tracker already built. Unpack it and, in that folder:
-
-```bash
-./job-tracker key:generate
-```
-
-```bash
-./job-tracker migrate
-```
-
-```bash
-./job-tracker
-```
-
-Then open <http://localhost:8000>. The archives are not signed, so macOS may refuse to open the program the first time; building from source avoids that.
-
-</details>
-
 #### Connect an assistant (MCP)
 
 The server includes a [Model Context Protocol](https://modelcontextprotocol.io) server, so Claude and other assistants can search and update your tracker: "log the application I just sent to Acme", "what did we discuss in the Globex interview?".
@@ -165,7 +142,7 @@ Clients that take a JSON config:
 }
 ```
 
-- The `cd` matters: the tracker finds `.env` and its database relative to its own folder. From a release archive the command is `./job-tracker mcp:serve` in the unpacked folder.
+- The `cd` matters: the tracker finds `.env` and its database relative to its own folder.
 - It works whether or not the web server is running; both read the same SQLite file.
 - It reads the database file directly, so sign-in does not apply to it. Anyone who can run commands as you on this machine can already read that file.
 - Links it gives to applications use `APP_URL`.
@@ -286,7 +263,7 @@ The optional [Laravel CLI](https://laravel.com/rust/docs/installation) gives you
 rustup target add wasm32-unknown-unknown
 ```
 
-`npm run build:web` writes the static site to `dist/`. Pushing to `main` builds and publishes it with GitHub Pages (`.github/workflows/pages.yml`); in a fork, set Pages to use GitHub Actions as its source. Pushing a tag such as `v0.2.0` builds the downloadable archives and attaches them to a release (`.github/workflows/release.yml`).
+`npm run build:web` writes the static site to `dist/`. Pushing to `main` builds and publishes it with GitHub Pages (`.github/workflows/pages.yml`); in a fork, set Pages to use GitHub Actions as its source.
 
 ```bash
 cargo test --workspace                      # unit and feature tests
