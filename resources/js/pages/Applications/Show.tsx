@@ -386,34 +386,36 @@ function EditableText({ value, empty, placeholder, onSave }: EditableTextProps) 
     }
 
     return (
-        <div className="group relative p-4 sm:p-5">
+        <div className="group flex items-start gap-4 p-4 sm:p-5">
+            <div className="min-w-0 flex-1">
+                <div className={cx('relative', long && !expanded && 'max-h-[32rem] overflow-hidden')}>
+                    <p className="prose-plain max-w-[72ch] text-[15px] text-ink">{value}</p>
+                    {long && !expanded && (
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-surface to-transparent" />
+                    )}
+                </div>
+                {long && (
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        className="mt-3"
+                        onClick={() => setExpanded((current) => !current)}
+                    >
+                        {expanded ? 'Show less' : 'Show everything'}
+                    </Button>
+                )}
+            </div>
             <button
                 type="button"
                 onClick={() => setEditing(true)}
                 className={cx(
                     buttonClass('secondary', 'sm'),
-                    'absolute top-3 right-3 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100',
+                    '-mt-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100',
                 )}
             >
                 <Pencil className="size-3.5" />
                 Edit
             </button>
-            <div className={cx('relative', long && !expanded && 'max-h-[32rem] overflow-hidden')}>
-                <p className="prose-plain max-w-[72ch] text-[15px] text-ink">{value}</p>
-                {long && !expanded && (
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-surface to-transparent" />
-                )}
-            </div>
-            {long && (
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    className="mt-3"
-                    onClick={() => setExpanded((current) => !current)}
-                >
-                    {expanded ? 'Show less' : 'Show everything'}
-                </Button>
-            )}
         </div>
     );
 }
