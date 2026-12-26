@@ -128,7 +128,7 @@ export default function Index({ applications, filters, counts, follow_ups, upcom
             action === 'delete' &&
             !(await confirm({
                 title: `Delete ${plural(selected.size, 'application')}?`,
-                body: 'Their timelines are deleted too. This cannot be undone.',
+                body: 'Their timelines and files are deleted too. This cannot be undone.',
             }))
         ) {
             return;

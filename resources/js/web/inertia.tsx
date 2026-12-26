@@ -12,6 +12,8 @@ import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import ErrorPage from '../pages/Error';
 import type { Message, Response } from './backend';
 import { request } from './backend';
+import { pack, separate } from './files';
+import { readFile, readFiles } from './storage';
 
 type Method = Message['method'];
 type Errors = Record<string, string>;
@@ -143,15 +145,32 @@ async function serialize(data: unknown): Promise<unknown> {
     return data;
 }
 
-function download(filename: string, mime: string, content: string): void {
+function download(filename: string, content: Blob): void {
     const link = document.createElement('a');
 
-    link.href = URL.createObjectURL(new Blob([content], { type: `${mime};charset=utf-8` }));
+    link.href = URL.createObjectURL(content);
     link.download = filename;
     document.body.append(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+/** Show an attached file in a new tab, or save it. */
+async function handOver(id: number, filename: string, mime: string, open: boolean): Promise<void> {
+    const stored = await readFile(id);
+
+    if (!stored) {
+        throw new Error('This file is no longer in the browser’s storage.');
+    }
+
+    // The type comes from the backend, which only names ones that cannot run scripts here...
+    const file = new Blob([stored], { type: mime });
+
+    // The address stays valid until this tab closes, so that the other one can be reloaded...
+    if (!open || !window.open(URL.createObjectURL(file))) {
+        download(filename, file);
+    }
 }
 
 async function show(
@@ -181,7 +200,8 @@ async function visit(method: Method, target: string, data: unknown, options: Vis
     const preserveState = options.preserveState ?? method !== 'GET';
 
     try {
-        let response: Response = await request({ method, url, data: method === 'GET' ? null : await serialize(data) });
+        const { data: described, sent } = await separate(method, url, method === 'GET' ? null : data);
+        let response: Response = await request({ method, url, data: await serialize(described) }, sent);
         let toast = response.toast;
 
         if (response.kind === 'invalid') {
@@ -191,7 +211,16 @@ async function visit(method: Method, target: string, data: unknown, options: Vis
         }
 
         if (response.kind === 'download') {
-            download(response.filename, response.mime, response.content);
+            const content = path === '/backup' ? await pack(response.content, await readFiles()) : response.content;
+
+            download(response.filename, new Blob([content], { type: `${response.mime};charset=utf-8` }));
+            options.onSuccess?.();
+
+            return;
+        }
+
+        if (response.kind === 'file') {
+            await handOver(response.id, response.filename, response.mime, response.open);
             options.onSuccess?.();
 
             return;

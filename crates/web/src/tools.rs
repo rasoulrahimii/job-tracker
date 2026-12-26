@@ -372,6 +372,7 @@ impl Run<'_> {
         }
 
         described.insert("timeline".to_owned(), json!(timeline));
+        described.insert("attachments".to_owned(), attachments(&application));
 
         Ok(Value::Object(described))
     }
@@ -455,6 +456,16 @@ impl Run<'_> {
 
 fn events(application: &Value) -> &[Value] {
     application["timeline_events"].as_array().map_or(&[], Vec::as_slice)
+}
+
+/// The files attached to an application, as the assistant sees them.
+fn attachments(application: &Value) -> Value {
+    application["attachments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|attachment| json!({ "id": attachment["id"], "kind": attachment["kind"], "name": attachment["name"] }))
+        .collect()
 }
 
 /// A timeline entry, as the assistant sees it.

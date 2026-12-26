@@ -108,7 +108,7 @@ npm run build
 cargo run
 ```
 
-Open <http://localhost:8000>. You need [Rust](https://rustup.rs) 1.99 or later and [Node.js](https://nodejs.org) 22.18 or later. To look around with made-up data first, run `cargo run -- db:seed`; it only fills an empty tracker.
+Open <http://localhost:8000>. You need [Rust](https://rustup.rs) 1.99 or later and [Node.js](https://nodejs.org) 22.18 or later. To look around with made-up data first, run `cargo run -- db:seed`; it only fills an empty tracker. After updating to a newer version, run `cargo run -- migrate` and `npm run build` again.
 
 #### Connect an assistant (MCP)
 
@@ -175,12 +175,13 @@ Clients that take a JSON config:
 And the rest:
 
 - **Save a job from its posting.** A bookmark reads the job page you are on and opens a new application with the company, position, location, salary and posting text filled in.
+- **Keep the files with the application**: the CV you sent, your cover letter, their assignment. Drop them on the page, up to 20 MB each.
 - **Search everything**, including notes, cover letters, posting text and timeline entries. `/` to search, `⌘K` to jump anywhere, `N` for a new application.
 - **Reminders** for follow-up dates and upcoming interviews.
 - **"You have applied here before."** Type a company you already track and see how it went last time.
 - **Categories** for separate searches or markets.
 - **Import your spreadsheet** (CSV) with column mapping, and export everything back.
-- **Backup and restore** as one file.
+- **Backup and restore** as one file, attached files included.
 - **Light and dark themes.**
 
 ## Good to know
@@ -228,7 +229,7 @@ cargo run -- sign-in:disable
 
 The tracker has a single owner account. It is not a multi-user application.
 
-Everything is in `storage/app/database.sqlite`. To back up, copy that file while the app is stopped, or use **Export CSV**. The file, uploads and `.env` are ignored by git.
+Everything is in `storage/app/database.sqlite`, attached files included. To back up, copy that file while the app is stopped. **Export CSV** saves the applications and timelines, without the files. The file, uploads and `.env` are ignored by git.
 
 If you expose the tracker beyond your own machine, turn sign-in on, serve it over HTTPS, and set `APP_ENV=production`, `APP_DEBUG=false` and `APP_URL` to the public address.
 
@@ -290,7 +291,7 @@ npm run check                               # lint and format the frontend
 | `plugin/` | Skills for people using the tracker with Claude, packaged as a plugin and listed in `.claude-plugin/marketplace.json`. Raise `version` in its `plugin.json` when a skill changes, or installed copies stay as they are. |
 | `tests/`, `crates/*/tests/` | Feature tests. |
 
-The pages are written for Inertia: they ask a server for a page and get back a component name and its data. In the browser build, `@inertiajs/react` is swapped for a small layer that sends the same requests to the Rust backend running as WebAssembly in the tab. The backend answers from memory and reports which records changed; the page writes those to IndexedDB. On the next visit the stored records are loaded back into the backend.
+The pages are written for Inertia: they ask a server for a page and get back a component name and its data. In the browser build, `@inertiajs/react` is swapped for a small layer that sends the same requests to the Rust backend running as WebAssembly in the tab. The backend answers from memory and reports which records changed; the page writes those to IndexedDB. On the next visit the stored records are loaded back into the backend. Attached files skip the backend, which only knows their names and sizes: the page keeps them in IndexedDB (200 MB in total) and adds them to backups.
 
 </details>
 

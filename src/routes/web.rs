@@ -1,9 +1,9 @@
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{LimitUploads, Throttle};
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, application_details, application_status, applications, board, bulk_applications, categories, exports,
-    import_files, imports, insights, passkey_challenges, passkey_sessions, passkeys, sessions, settings,
+    account, application_details, application_status, applications, attachments, board, bulk_applications, categories,
+    exports, import_files, imports, insights, passkey_challenges, passkey_sessions, passkeys, sessions, settings,
     timeline_events,
 };
 use crate::http::middleware::require_owner;
@@ -32,6 +32,13 @@ pub fn routes(route: &mut Router) {
         route.post("/applications/{job_application}/events", timeline_events::store);
         route.put("/events/{timeline_event}", timeline_events::update);
         route.delete("/events/{timeline_event}", timeline_events::destroy);
+
+        route
+            .post("/applications/{job_application}/attachments", attachments::store)
+            .middleware(LimitUploads::megabytes(24));
+        route.get("/attachments/{attachment}", attachments::show);
+        route.put("/attachments/{attachment}", attachments::update);
+        route.delete("/attachments/{attachment}", attachments::destroy);
 
         route.get("/board", board::show);
         route.get("/insights", insights::show);

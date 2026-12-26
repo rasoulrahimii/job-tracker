@@ -309,3 +309,10 @@ export const CATEGORY_DOT: Record<string, string> = {
 export function categoryDot(color: string | null | undefined): string {
     return CATEGORY_DOT[color ?? 'zinc'] ?? CATEGORY_DOT.zinc;
 }
+
+export const ATTACHMENT_KINDS = [
+    { key: 'cv', label: 'CV' },
+    { key: 'cover_letter', label: 'Cover letter' },
+    { key: 'assignment', label: 'Assignment' },
+    { key: 'other', label: 'Other' },
+];

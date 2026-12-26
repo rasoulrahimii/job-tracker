@@ -3,6 +3,7 @@
  * Messages go in and out as JSON text written into the module's memory.
  */
 
+import type { Sent } from './files';
 import type { Changes } from './storage';
 import { hasChanges, keep, read, write } from './storage';
 import wasmUrl from './tracker.wasm?url';
@@ -19,6 +20,7 @@ export type Answer =
     | { kind: 'redirect'; to: string | null }
     | { kind: 'invalid'; errors: Record<string, string> }
     | { kind: 'download'; filename: string; mime: string; content: string }
+    | { kind: 'file'; id: number; filename: string; mime: string; open: boolean }
     | { kind: 'not_found' };
 
 export type Response = Answer & { toast: string | null; changes: Changes };
@@ -154,7 +156,26 @@ export async function tool(name: string, args: unknown): Promise<ToolAnswer> {
     return { ok: answer.ok === true, result: answer.result, changed };
 }
 
-export async function request(message: Message): Promise<Response> {
+/** The sent files that the backend took, by the attachment they belong to. */
+function accepted(changes: Changes, sent: Sent): Map<number, Blob> {
+    const files = new Map<number, Blob>();
+
+    if (changes.attached !== null && sent.attached) {
+        files.set(changes.attached, sent.attached);
+    }
+
+    for (const { id } of changes.put.attachments) {
+        const file = sent.restored?.get(id);
+
+        if (file) {
+            files.set(id, file);
+        }
+    }
+
+    return files;
+}
+
+export async function request(message: Message, sent: Sent = {}): Promise<Response> {
     const answer = call({ op: 'request', ...message, today: today(), now: new Date().toISOString() });
 
     if (answer.kind === 'error') {
@@ -164,7 +185,28 @@ export async function request(message: Message): Promise<Response> {
     const response = answer as unknown as Response;
 
     if (hasChanges(response.changes)) {
-        await write(response.changes);
+        const files = accepted(response.changes, sent);
+
+        try {
+            await write(response.changes, files);
+        } catch (error) {
+            // The backend is ahead of what is stored: go back to what is...
+            await load();
+
+            if (files.size === 0) {
+                throw error;
+            }
+
+            const full = error instanceof DOMException && error.name === 'QuotaExceededError';
+
+            return {
+                kind: 'invalid',
+                errors: { file: full ? 'This browser has no room left for it.' : 'This browser could not save it.' },
+                toast: null,
+                changes: response.changes,
+            };
+        }
+
         channel?.postMessage('changed');
     }
 

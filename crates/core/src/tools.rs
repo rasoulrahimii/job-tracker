@@ -82,7 +82,7 @@ pub fn definitions() -> Value {
         {
             "name": "get_application",
             "title": "Get an application",
-            "description": "Everything about one application: all its fields, its notes, cover letter and job posting, and its timeline.",
+            "description": "Everything about one application: all its fields, its notes, cover letter and job posting, its timeline, and the names of the files attached to it.",
             "inputSchema": {
                 "type": "object",
                 "properties": { "id": { "type": "integer" } },

@@ -17,6 +17,16 @@ export interface TimelineEvent {
     created_at: string;
 }
 
+export interface Attachment {
+    id: number;
+    job_application_id: number;
+    kind: string;
+    name: string;
+    /** In bytes. */
+    size: number;
+    created_at: string;
+}
+
 export interface Application {
     id: number;
     category_id: number | null;
@@ -40,6 +50,7 @@ export interface Application {
     updated_at: string;
     category?: Category | null;
     timeline_events?: TimelineEvent[];
+    attachments?: Attachment[];
 }
 
 export interface ApplicationSummary {

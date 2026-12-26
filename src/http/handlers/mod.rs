@@ -2,6 +2,7 @@ pub mod account;
 pub mod application_details;
 pub mod application_status;
 pub mod applications;
+pub mod attachments;
 pub mod board;
 pub mod bulk_applications;
 pub mod categories;

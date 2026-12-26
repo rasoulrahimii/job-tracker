@@ -278,7 +278,11 @@ pub async fn store(Valid(input): Valid<SaveApplication>) -> laravel::Result<Redi
 
 pub async fn show(mut job_application: JobApplication) -> laravel::Result<Page> {
     job_application
-        .load((JobApplication::category, JobApplication::timeline_events))
+        .load((
+            JobApplication::category,
+            JobApplication::timeline_events,
+            JobApplication::attachments,
+        ))
         .await?;
 
     let application = job_application;

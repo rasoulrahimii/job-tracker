@@ -115,3 +115,13 @@ export function hostname(value: string): string {
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
     return `${count} ${count === 1 ? singular : pluralForm}`;
 }
+
+export function formatSize(bytes: number): string {
+    if (bytes < 1024) {
+        return plural(bytes, 'byte');
+    }
+
+    const kilobytes = bytes / 1024;
+
+    return kilobytes < 1000 ? `${Math.round(kilobytes)} KB` : `${(kilobytes / 1024).toFixed(1)} MB`;
+}

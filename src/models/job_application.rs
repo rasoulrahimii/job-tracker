@@ -3,7 +3,7 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::prelude::*;
 use laravel::time::{Timestamp, civil::Date};
 
-use crate::models::{Category, Status, TimelineEvent, WorkMode};
+use crate::models::{Attachment, Category, Status, TimelineEvent, WorkMode};
 
 #[model]
 pub struct JobApplication {
@@ -34,6 +34,8 @@ pub struct JobApplication {
     pub category: BelongsTo<Option<Category>>,
     #[has_many]
     pub timeline_events: HasMany<TimelineEvent>,
+    #[has_many]
+    pub attachments: HasMany<Attachment>,
 }
 
 impl JobApplication {

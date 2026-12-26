@@ -3,15 +3,16 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use job_tracker_core::attachments::{self, MAX_BROWSER_BYTES, MAX_BYTES};
 use job_tracker_core::import::{self, Draft, Reading, Summary};
 use job_tracker_core::insights::{self, CategoryName, Fact};
 use job_tracker_core::spreadsheet::{self, Table};
-use job_tracker_core::{Day, EventKind, Status, WorkMode, demo, export};
+use job_tracker_core::{AttachmentKind, Day, EventKind, Status, WorkMode, demo, export};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::input::{Errors, Input, Url};
-use crate::model::{Application, COLORS, Category, TimelineEvent};
+use crate::model::{Application, Attachment, COLORS, Category, TimelineEvent};
 use crate::store::{Changes, Counters, Data, Store};
 
 const PER_PAGE: usize = 50;
@@ -60,6 +61,14 @@ pub enum Outcome {
         filename: String,
         mime: &'static str,
         content: String,
+    },
+    /// Hand over the file the browser keeps for attachment `id`.
+    File {
+        id: i64,
+        filename: String,
+        mime: &'static str,
+        /// Show the file in a tab rather than save it.
+        open: bool,
     },
     NotFound,
 }
@@ -149,6 +158,12 @@ impl App {
             }
             ("PUT", ["events", event]) => id(event).and_then(|id| self.update_event(&context, id)),
             ("DELETE", ["events", event]) => id(event).and_then(|id| self.destroy_event(id)),
+            ("POST", ["applications", application, "attachments"]) => {
+                id(application).and_then(|id| self.attach(&context, id))
+            }
+            ("GET", ["attachments", attachment]) => id(attachment).and_then(|id| self.open_attachment(&context, id)),
+            ("PUT", ["attachments", attachment]) => id(attachment).and_then(|id| self.update_attachment(&context, id)),
+            ("DELETE", ["attachments", attachment]) => id(attachment).and_then(|id| self.destroy_attachment(id)),
             ("GET", ["board"]) => Some(self.board(&context)),
             ("GET", ["insights"]) => Some(self.insights(&context)),
             ("GET", ["import"]) => Some(self.import_page(&context)),
@@ -518,6 +533,7 @@ impl App {
                 .and_then(|category| self.store.category(category))
         );
         value["timeline_events"] = json!(self.store.events_of(id).collect::<Vec<_>>());
+        value["attachments"] = json!(self.store.attachments_of(id).collect::<Vec<_>>());
 
         Some(self.page(
             context,
@@ -756,6 +772,104 @@ impl App {
         self.store
             .delete_event(id)
             .then(|| self.back("Removed from the timeline"))
+    }
+
+    /// Record a file. The page sends `{ name, size }` and keeps the file itself, under the id reported back.
+    fn attach(&mut self, context: &Context<'_>, id: i64) -> Option<Outcome> {
+        self.store.application(id)?;
+
+        let refuse = |message: &str| {
+            Some(Outcome::Invalid {
+                errors: Errors::from([("file".into(), message.to_owned())]),
+            })
+        };
+
+        let file = context.data.get("file").unwrap_or(&Value::Null);
+        let (Some(name), Some(size)) = (file["name"].as_str(), file["size"].as_u64()) else {
+            return refuse("Choose a file.");
+        };
+
+        if size == 0 {
+            return refuse("The file is empty.");
+        }
+
+        if size > MAX_BYTES {
+            return refuse("The file is larger than 20 MB.");
+        }
+
+        let held: u64 = self
+            .store
+            .data
+            .attachments
+            .iter()
+            .map(|attachment| attachment.size)
+            .sum();
+
+        if held + size > MAX_BROWSER_BYTES {
+            return refuse(
+                "This browser already holds close to 200 MB of files, the most a backup can carry. Remove some first.",
+            );
+        }
+
+        let mut input = Input::new(context.data);
+        let kind = input.choice("kind", "kind", AttachmentKind::from_key);
+
+        if !input.is_valid() {
+            return Some(Outcome::Invalid { errors: input.errors });
+        }
+
+        let name = attachments::clean_name(name);
+        let toast = format!("{name} attached");
+
+        self.store.add_attachment(Attachment {
+            id: 0,
+            job_application_id: id,
+            kind: kind.unwrap_or_else(|| AttachmentKind::guess(&name)),
+            name,
+            size,
+            created_at: context.now.to_owned(),
+            updated_at: context.now.to_owned(),
+        });
+
+        Some(self.back(toast))
+    }
+
+    fn open_attachment(&self, context: &Context<'_>, id: i64) -> Option<Outcome> {
+        let attachment = self.store.attachment(id)?;
+
+        Some(Outcome::File {
+            id,
+            filename: attachment.name.clone(),
+            mime: attachments::content_type(&attachment.name),
+            open: attachments::is_viewable(&attachment.name) && context.url.get("download") != Some("true"),
+        })
+    }
+
+    fn update_attachment(&mut self, context: &Context<'_>, id: i64) -> Option<Outcome> {
+        self.store.attachment(id)?;
+
+        let mut input = Input::new(context.data);
+
+        let Some(kind) = input.choice("kind", "kind", AttachmentKind::from_key) else {
+            input.reject("kind", "The kind field is required.");
+
+            return Some(Outcome::Invalid { errors: input.errors });
+        };
+
+        self.store.update_attachment(id, |attachment| {
+            attachment.kind = kind;
+            attachment.updated_at = context.now.to_owned();
+        });
+
+        Some(Outcome::Redirect { to: None })
+    }
+
+    fn destroy_attachment(&mut self, id: i64) -> Option<Outcome> {
+        let name = self.store.attachment(id)?.name.clone();
+
+        self.store.delete_attachment(id);
+
+        Some(self.back(format!("{name} removed")))
     }
 
     fn bulk(&mut self, context: &Context<'_>) -> Outcome {
@@ -1172,6 +1286,7 @@ impl App {
                     "applications": self.store.data.applications.len(),
                     "events": self.store.data.events.len(),
                     "categories": self.store.data.categories.len(),
+                    "attachments": self.store.data.attachments.len(),
                 },
             }),
         )
@@ -1253,6 +1368,7 @@ impl App {
         Some(self.back(format!("Category “{name}” deleted. Its applications were kept.")))
     }
 
+    /// Every record as JSON. The page adds the attached files, which only it can read.
     fn backup(&self, context: &Context<'_>) -> Outcome {
         let backup = Backup {
             app: BACKUP_FORMAT.to_owned(),
@@ -1297,6 +1413,8 @@ impl App {
 
         data.events
             .retain(|event| applications.contains(&event.job_application_id));
+        data.attachments
+            .retain(|attachment| applications.contains(&attachment.job_application_id));
 
         let count = data.applications.len();
 

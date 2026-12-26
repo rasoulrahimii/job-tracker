@@ -37,6 +37,7 @@ interface Passkey {
 interface Stored {
     applications: number;
     events: number;
+    attachments: number;
     categories: number;
 }
 
@@ -188,7 +189,7 @@ function BrowserData({ stored }: { stored?: Stored }) {
     function erase() {
         void confirm({
             title: 'Erase everything from this browser?',
-            body: 'Every application, timeline and category is deleted. Download a backup first if you might want them back.',
+            body: 'Every application, timeline, file and category is deleted. Download a backup first if you might want them back.',
             action: 'Erase everything',
         }).then((confirmed) => {
             if (confirmed) {
@@ -210,8 +211,9 @@ function BrowserData({ stored }: { stored?: Stored }) {
                     </span>
                     <div className="min-w-0 flex-1">
                         <div className="font-semibold text-ink">
-                            {plural(stored?.applications ?? 0, 'application')} and{' '}
-                            {plural(stored?.events ?? 0, 'timeline entry', 'timeline entries')}
+                            {plural(stored?.applications ?? 0, 'application')},{' '}
+                            {plural(stored?.events ?? 0, 'timeline entry', 'timeline entries')} and{' '}
+                            {plural(stored?.attachments ?? 0, 'file')}
                         </div>
                         <div className="text-sm text-muted">
                             {kept === false

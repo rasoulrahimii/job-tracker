@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ExternalLink, Globe, MoreHorizontal, Pencil, Star, 
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import Attachments from '@/components/Attachments';
 import { confirm } from '@/components/confirm';
 import DatePicker from '@/components/DatePicker';
 import { updateStatus } from '@/components/status';
@@ -120,7 +121,7 @@ export default function Show({ application, categories }: Props) {
 
                                     void confirm({
                                         title: `Delete the application to ${application.company_name}?`,
-                                        body: 'Its notes and timeline are deleted too. This cannot be undone.',
+                                        body: 'Its notes, timeline and files are deleted too. This cannot be undone.',
                                     }).then((confirmed) => {
                                         if (confirmed) {
                                             router.delete(`/applications/${application.id}`);
@@ -250,37 +251,40 @@ export default function Show({ application, categories }: Props) {
             </dl>
 
             <div className="grid gap-x-10 gap-y-8 lg:grid-cols-5">
-                <Card className="self-start lg:col-span-3">
-                    <div className="flex gap-1 border-b border-line px-3 pt-1.5" role="tablist">
-                        {TEXT_TABS.map((item) => (
-                            <button
-                                key={item.key}
-                                type="button"
-                                role="tab"
-                                aria-selected={tab === item.key}
-                                onClick={() => setTab(item.key)}
-                                className={cx(
-                                    '-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
-                                    tab === item.key
-                                        ? 'border-ink text-ink'
-                                        : 'border-transparent text-muted hover:text-ink',
-                                )}
-                            >
-                                {item.label}
-                                {application[item.key] && <span className="size-1.5 rounded-full bg-ink/40" />}
-                            </button>
+                <div className="min-w-0 space-y-8 self-start lg:col-span-3">
+                    <Card>
+                        <div className="flex gap-1 border-b border-line px-3 pt-1.5" role="tablist">
+                            {TEXT_TABS.map((item) => (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === item.key}
+                                    onClick={() => setTab(item.key)}
+                                    className={cx(
+                                        '-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors',
+                                        tab === item.key
+                                            ? 'border-ink text-ink'
+                                            : 'border-transparent text-muted hover:text-ink',
+                                    )}
+                                >
+                                    {item.label}
+                                    {application[item.key] && <span className="size-1.5 rounded-full bg-ink/40" />}
+                                </button>
+                            ))}
+                        </div>
+                        {TEXT_TABS.filter((item) => item.key === tab).map((item) => (
+                            <EditableText
+                                key={`${application.id}-${item.key}`}
+                                value={application[item.key]}
+                                empty={item.empty}
+                                placeholder={item.placeholder}
+                                onSave={(value, done) => patch(application, { [item.key]: value || null }, done)}
+                            />
                         ))}
-                    </div>
-                    {TEXT_TABS.filter((item) => item.key === tab).map((item) => (
-                        <EditableText
-                            key={`${application.id}-${item.key}`}
-                            value={application[item.key]}
-                            empty={item.empty}
-                            placeholder={item.placeholder}
-                            onSave={(value, done) => patch(application, { [item.key]: value || null }, done)}
-                        />
-                    ))}
-                </Card>
+                    </Card>
+                    <Attachments application={application} />
+                </div>
 
                 <div className="lg:col-span-2">
                     <Timeline application={application} today={today} />

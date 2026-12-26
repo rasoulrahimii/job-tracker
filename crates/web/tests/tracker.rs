@@ -22,7 +22,7 @@ impl Browser {
             app: App::default(),
             url: "/".to_owned(),
             today: "2026-03-10",
-            stored: json!({ "applications": {}, "events": {}, "categories": {} }),
+            stored: json!({ "applications": {}, "events": {}, "categories": {}, "attachments": {} }),
         }
     }
 
@@ -43,10 +43,10 @@ impl Browser {
         let changes = json!(response.changes);
 
         if changes["reset"] == json!(true) {
-            self.stored = json!({ "applications": {}, "events": {}, "categories": {} });
+            self.stored = json!({ "applications": {}, "events": {}, "categories": {}, "attachments": {} });
         }
 
-        for store in ["applications", "events", "categories"] {
+        for store in ["applications", "events", "categories", "attachments"] {
             for record in changes["put"][store].as_array().into_iter().flatten() {
                 self.stored[store][record["id"].to_string()] = record.clone();
             }
@@ -117,7 +117,7 @@ impl Browser {
                 .cloned()
                 .collect()
         };
-        let data = json!({ "applications": records("applications"), "events": records("events"), "categories": records("categories") });
+        let data = json!({ "applications": records("applications"), "events": records("events"), "categories": records("categories"), "attachments": records("attachments") });
 
         self.app = App::load(serde_json::from_value(data).expect("data"), Default::default());
     }
@@ -766,4 +766,99 @@ fn an_assistant_is_told_what_was_wrong_with_a_call() {
 
     assert!(!ok);
     assert_eq!(message, "There is no tool called `erase_everything`.");
+}
+
+#[test]
+fn files_are_attached_by_name_and_kept_by_the_page() {
+    let mut browser = Browser::new();
+    let acme = browser.add("Acme", "applied");
+    let page = format!("/applications/{acme}");
+    let attachments = format!("{page}/attachments");
+
+    browser.get(&page);
+
+    let response = browser.send(
+        "POST",
+        &attachments,
+        json!({ "file": { "name": "Sam Doe CV.pdf", "size": 1200 } }),
+    );
+    let cv = response.changes.attached.expect("an id to keep the file under");
+
+    browser.submit(
+        "POST",
+        &attachments,
+        json!({ "file": { "name": "task.html", "size": 300 }, "kind": "assignment" }),
+    );
+    browser.reopen();
+
+    let shown = browser.get(&page).props["application"]["attachments"].clone();
+
+    assert_eq!(shown[0]["id"], cv);
+    assert_eq!(shown[0]["kind"], "cv");
+    assert_eq!(shown[1]["kind"], "assignment");
+
+    let mut opened = |url: String| match browser.send("GET", &url, Value::Null).outcome {
+        Outcome::File { mime, open, .. } => (mime, open),
+        other => panic!("expected a file, got {other:?}"),
+    };
+
+    assert_eq!(opened(format!("/attachments/{cv}")), ("application/pdf", true));
+    assert_eq!(
+        opened(format!("/attachments/{cv}?download=true")),
+        ("application/pdf", false)
+    );
+    assert_eq!(
+        opened(format!("/attachments/{}", cv + 1)),
+        ("application/octet-stream", false)
+    );
+
+    let changed = browser.submit("PUT", &format!("/attachments/{cv}"), json!({ "kind": "other" }));
+
+    assert_eq!(changed.props["application"]["attachments"][0]["kind"], "other");
+
+    let (_, described, _) = tool(&mut browser, "get_application", json!({ "id": acme }));
+
+    assert_eq!(described["attachments"][0]["name"], "Sam Doe CV.pdf");
+
+    let removed = browser.send("DELETE", &format!("/attachments/{cv}"), Value::Null);
+
+    assert_eq!(removed.changes.delete.attachments, [cv]);
+
+    let deleted = browser.send("DELETE", &page, Value::Null);
+
+    assert_eq!(deleted.changes.delete.attachments, [cv + 1]);
+    assert_eq!(browser.stored["attachments"], json!({}));
+}
+
+#[test]
+fn files_that_are_empty_or_too_large_are_refused() {
+    const MEGABYTE: u64 = 1024 * 1024;
+
+    let mut browser = Browser::new();
+    let acme = browser.add("Acme", "applied");
+    let attachments = format!("/applications/{acme}/attachments");
+
+    for file in [
+        Value::Null,
+        json!({ "name": "cv.pdf", "size": 0 }),
+        json!({ "name": "cv.pdf", "size": 20 * MEGABYTE + 1 }),
+    ] {
+        let errors = browser.errors("POST", &attachments, json!({ "file": file }));
+
+        assert!(errors["file"].is_string());
+    }
+
+    browser.get(&format!("/applications/{acme}"));
+
+    for _ in 0..10 {
+        browser.submit(
+            "POST",
+            &attachments,
+            json!({ "file": { "name": "portfolio.zip", "size": 20 * MEGABYTE } }),
+        );
+    }
+
+    let errors = browser.errors("POST", &attachments, json!({ "file": { "name": "cv.pdf", "size": 1 } }));
+
+    assert!(errors["file"].as_str().unwrap().contains("backup"));
 }

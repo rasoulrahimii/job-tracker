@@ -333,9 +333,19 @@ async fn insights() -> Outcome {
 /// One application with its category and timeline, as the assistant sees it.
 async fn describe(mut application: JobApplication) -> Outcome {
     application
-        .load((JobApplication::category, JobApplication::timeline_events))
+        .load((
+            JobApplication::category,
+            JobApplication::timeline_events,
+            JobApplication::attachments,
+        ))
         .await
         .map_err(internal)?;
+
+    let attachments: Vec<Value> = application
+        .attachments
+        .iter()
+        .map(|attachment| json!({ "id": attachment.id, "kind": attachment.kind, "name": attachment.name }))
+        .collect();
 
     let mut timeline: Vec<&TimelineEvent> = application.timeline_events.iter().collect();
     timeline.sort_by_key(|event| (event.happened_on, event.id));
@@ -363,6 +373,7 @@ async fn describe(mut application: JobApplication) -> Outcome {
         "cover_letter": application.cover_letter,
         "job_description": application.job_description,
         "timeline": timeline,
+        "attachments": attachments,
     }))
 }
 

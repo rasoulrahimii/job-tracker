@@ -1,6 +1,6 @@
 //! The records the browser stores. Their field names match what the server sends, so the same pages render both.
 
-use job_tracker_core::{Day, EventKind, Status, WorkMode};
+use job_tracker_core::{AttachmentKind, Day, EventKind, Status, WorkMode};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,6 +54,22 @@ pub struct TimelineEvent {
     pub body: Option<String>,
     #[serde(default)]
     pub happened_on: Option<Day>,
+    #[serde(default)]
+    pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+/// A file kept with an application. The file itself never passes through here: the page keeps it in the
+/// browser's storage under this record's id.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Attachment {
+    pub id: i64,
+    pub job_application_id: i64,
+    #[serde(default)]
+    pub kind: AttachmentKind,
+    pub name: String,
+    pub size: u64,
     #[serde(default)]
     pub created_at: String,
     #[serde(default)]
